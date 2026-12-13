@@ -1,6 +1,7 @@
 """Opt-in Linux desktop service for a dedicated Chrome DevTools MCP instance."""
 
 import argparse
+from dataclasses import dataclass
 import json
 import os
 from pathlib import Path
@@ -14,11 +15,9 @@ import tempfile
 import time
 
 NAME = "undermind-review-chrome"
-UNIT = NAME + ".service"
 SOURCE = Path(__file__).resolve().parent
-SOCKET = Path("/run/user") / str(os.getuid()) / NAME / "mcp.sock"
 CONFIG = (Path(os.getenv("CODEX_HOME", Path.home() / ".codex")) / "config.toml").resolve()
-UNIT_FILE = Path(os.getenv("XDG_CONFIG_HOME", Path.home() / ".config")) / "systemd/user" / UNIT
+UNIT_DIR = Path(os.getenv("XDG_CONFIG_HOME", Path.home() / ".config")) / "systemd/user"
 HEADER = "[mcp_servers.chrome-devtools]"
 FILES = ("bridge.mjs", "package.json", "package-lock.json", "manage.py")
 
@@ -26,6 +25,49 @@ FILES = ("bridge.mjs", "package.json", "package-lock.json", "manage.py")
 def check(condition, message):
     if not condition:
         raise ValueError(message)
+
+
+@dataclass(frozen=True)
+class Service:
+    """A named test install must never start or stop the default desktop service."""
+    instance: str = ""
+
+    def __post_init__(self):
+        check(isinstance(self.instance, str) and
+              (not self.instance or re.fullmatch(r"[a-z][a-z0-9-]{0,23}", self.instance)),
+              "Invalid instance name")
+
+    @property
+    def name(self):
+        return NAME + ("-" + self.instance if self.instance else "")
+
+    @property
+    def unit(self):
+        return self.name + ".service"
+
+    @property
+    def file(self):
+        return UNIT_DIR / self.unit
+
+    @property
+    def endpoint(self):
+        return Path("/run/user") / str(os.getuid()) / self.name / "mcp.sock"
+
+
+def client_config(root, client):
+    """Render only this entry. Never read credentials or merge existing clients."""
+    command = str(root / "connect")
+    entry = {"command": command, "args": []}
+    stdio = {"type": "stdio", **entry}
+    if client == "codex":
+        return HEADER + "\ncommand = " + json.dumps(command, ensure_ascii=False)
+    clients = {
+        "claude": stdio,
+        "vscode": {"servers": {"chrome-devtools": stdio}},
+        "pi": {"servers": {"chrome": entry}},
+        "generic": {"mcpServers": {"chrome-devtools": entry}},
+    }
+    return json.dumps(clients[client], ensure_ascii=False, indent=2)
 
 
 def system(*args, required=True):
@@ -119,8 +161,8 @@ def quote(value):
     return json.dumps(text.replace("%", "%%"), ensure_ascii=False)
 
 
-def unit_text(root, node, chrome):
-    cmd = " ".join(map(quote, (node, root / "bridge.mjs", "serve", chrome)))
+def unit_text(root, node, chrome, service=Service()):
+    cmd = " ".join(map(quote, (node, root / "bridge.mjs", "serve", chrome, service.name)))
     return f"""[Unit]
 Description=Undermind research Chrome MCP (private pipe)
 PartOf=graphical-session.target
@@ -131,7 +173,7 @@ StartLimitBurst=4
 [Service]
 Type=simple
 ExecStart={cmd}
-RuntimeDirectory={NAME}
+RuntimeDirectory={service.name}
 RuntimeDirectoryMode=0700
 UMask=0077
 LimitCORE=0
@@ -145,19 +187,19 @@ WantedBy=graphical-session.target
 """.encode()
 
 
-def ready():
+def ready(service):
     for _ in range(120):
         try:
             with socket.socket(socket.AF_UNIX) as peer:
                 peer.settimeout(2)
-                peer.connect(str(SOCKET))
+                peer.connect(str(service.endpoint))
                 peer.sendall(b'{"jsonrpc":"2.0","id":1,"method":"ping"}\n')
                 if json.loads(peer.makefile("rb").readline(4096)).get("result") == {}:
                     return
         except (OSError, ValueError):
             pass
         time.sleep(.2)
-    raise ValueError("MCP not ready. Check systemctl --user status " + UNIT)
+    raise ValueError("MCP not ready. Check systemctl --user status " + service.unit)
 
 
 def check_root(root):
@@ -177,29 +219,29 @@ def check_root(root):
                       and not (item.stat().st_mode & 0o077), "Private directories required")
 
 
-def install(root, codex):
+def install(root, codex, service=Service()):
     check_root(root)
-    if UNIT_FILE.exists() or UNIT_FILE.is_symlink():
-        state = owned(root)
+    if service.file.exists() or service.file.is_symlink():
+        state = owned(root, service)
         check(bool(state["codex"]) == codex, "Existing installation has different Codex settings")
         if codex:
             check(str(CONFIG) == state["config"] and (server_settings(CONFIG.read_text()) or {}).get("command") == str(root / "connect"),
                   "Codex command changed")
         check(all((root / file).read_bytes() == (SOURCE / file).read_bytes() for file in FILES),
               "Service files differ. Uninstall first to retain the profile, then install this version.")
-        system("enable", "--now", UNIT)
-        ready()
+        system("enable", "--now", service.unit)
+        ready(service)
         print("Already installed", root)
         return
-    check(not system("is-active", "--quiet", UNIT, required=False), "Another service is active")
+    check(not system("is-active", "--quiet", service.unit, required=False), "Another service is active")
     system("is-active", "--quiet", "graphical-session.target")
     node, chrome = shutil.which("node"), shutil.which("google-chrome")
     check(node and chrome and shutil.which("npm"), "Install Node.js, npm and Google Chrome first")
     major, minor, *_ = map(int, subprocess.check_output([node, "-p", "process.versions.node"],
                                                        text=True).strip().split("."))
     check((major == 20 and minor >= 19) or (major, minor) >= (22, 12), "Use Node.js 22.12 or newer")
-    unit = unit_text(root, node, chrome)
-    state = {"unit": unit.decode(), "codex": None}
+    unit = unit_text(root, node, chrome, service)
+    state = {"unit": unit.decode(), "codex": None, "instance": service.instance}
     if codex:
         check(CONFIG.is_file() and not CONFIG.is_symlink() and CONFIG.stat().st_uid == os.getuid()
               and not CONFIG.stat().st_mode & 0o022, "Expected an owned Codex config.toml")
@@ -215,32 +257,33 @@ def install(root, codex):
             shutil.copyfile(SOURCE / file, root / file)
         subprocess.run(["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"],
                        cwd=root, check=True, timeout=150)
-        launcher = "#!/bin/sh\nexec " + shlex.join([node, str(root / "bridge.mjs"), "connect"]) + "\n"
+        launcher = "#!/bin/sh\nexec " + shlex.join([node, str(root / "bridge.mjs"), "connect", service.name]) + "\n"
         atomic(root / "connect", launcher.encode(), 0o700)
         atomic(root / "installed.json", json.dumps(state).encode())
-        UNIT_FILE.parent.mkdir(parents=True, exist_ok=True)
-        with UNIT_FILE.open("xb") as handle:
+        service.file.parent.mkdir(parents=True, exist_ok=True)
+        with service.file.open("xb") as handle:
             written = True
             handle.write(unit)
         system("daemon-reload")
-        system("enable", "--now", UNIT)
-        ready()
+        system("enable", "--now", service.unit)
+        ready(service)
         if codex:
             atomic(CONFIG, patched, expected=raw)
     except BaseException:
-        if written and UNIT_FILE.read_bytes() == unit:
-            system("disable", "--now", UNIT, required=False)
-            UNIT_FILE.unlink()
+        if written and service.file.read_bytes() == unit:
+            system("disable", "--now", service.unit, required=False)
+            service.file.unlink()
             system("daemon-reload")
         remove_files(root)
         raise
     print("Installed", root / "connect")
 
 
-def owned(root):
+def owned(root, service):
     check_root(root)
     state = json.loads((root / "installed.json").read_text())
-    check(not UNIT_FILE.is_symlink() and UNIT_FILE.read_bytes() == state["unit"].encode()
+    check(state.get("instance", "") == service.instance, "Different installation instance")
+    check(not service.file.is_symlink() and service.file.read_bytes() == state["unit"].encode()
           and quote(root / "bridge.mjs") in state["unit"], "Service has changed or belongs to a different installation")
     return state
 
@@ -253,15 +296,15 @@ def remove_files(root):
         shutil.rmtree(modules)
 
 
-def uninstall(root):
-    state = owned(root)
+def uninstall(root, service):
+    state = owned(root, service)
     if state["codex"]:
         check(str(CONFIG) == state["config"], "Different CODEX_HOME")
         raw = CONFIG.read_bytes()
         updated = restore(raw, state["codex"])
         atomic(CONFIG, updated, expected=raw)
-    system("disable", "--now", UNIT)
-    UNIT_FILE.unlink()
+    system("disable", "--now", service.unit)
+    service.file.unlink()
     system("daemon-reload")
     remove_files(root)
     print("Uninstalled. Retained private profile and workspace in", root)
@@ -270,25 +313,41 @@ def uninstall(root):
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["install", "status", "uninstall"])
+    parser.add_argument("action", choices=["install", "status", "uninstall", "client-config"])
     parser.add_argument("--codex", action="store_true", help="Switch the user's chrome-devtools command during install")
-    default = SOURCE if (SOURCE / "installed.json").exists() else Path.home() / ".local/share" / NAME
-    parser.add_argument("--root", type=Path, default=default)
+    parser.add_argument("--client", choices=("codex", "claude", "vscode", "pi", "generic"))
+    parser.add_argument("--instance", help="Separate service for an isolated install, e.g. smoke")
+    parser.add_argument("--root", type=Path)
     args = parser.parse_args()
+    if (args.action == "client-config") != bool(args.client):
+        parser.error("Use client-config with --client")
+    if args.codex and args.action != "install":
+        parser.error("--codex is an installation option")
     check(sys.platform == "linux" and os.getuid() != 0, "Use a Linux desktop session as a regular user")
-    root = args.root.expanduser().absolute()
+    service = Service(args.instance or "")
+    default = Path.home() / ".local/share" / service.name
+    if not args.instance and (SOURCE / "installed.json").exists():
+        default = SOURCE
+    root = (args.root or default).expanduser().absolute()
     check(root.resolve() == root, "Use a canonical directory without symlinks")
+    if args.action == "client-config":
+        print(client_config(root, args.client))
+        return
+    receipt = root / "installed.json"
+    if receipt.is_file() and not args.instance:
+        service = Service(json.loads(receipt.read_text()).get("instance", ""))
     if args.action == "install":
-        install(root, args.codex)
+        install(root, args.codex, service)
     elif args.action == "uninstall":
-        uninstall(root)
+        uninstall(root, service)
     else:
-        state = owned(root)
-        system("is-enabled", UNIT)
-        system("is-active", UNIT)
-        ready()
+        state = owned(root, service)
+        system("is-enabled", service.unit)
+        system("is-active", service.unit)
+        ready(service)
         if state["codex"]:
-            check((server_settings(CONFIG.read_text()) or {}).get("command") == str(root / "connect"),
+            check(str(CONFIG) == state["config"] and
+                  (server_settings(CONFIG.read_text()) or {}).get("command") == str(root / "connect"),
                   "Check Codex configuration")
         print("Ready", root / "connect")
 

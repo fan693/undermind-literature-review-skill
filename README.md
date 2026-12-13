@@ -59,11 +59,19 @@ python -B "$cli" doctor --require publish
 
 默认 `publish` 生成供本人续做的完整本地归档，含工作区标识、台账和已登记的原文。对外提供成稿用 `publish --share`，按需加 `--pdf`。分享前检查成稿中的隐藏引文键和链接查询参数。两种模式都只在本地生成文件。[交付说明](references/publishing.md)
 
-## 可选的 Linux 桌面自启服务
+## 可选的 Chrome 桌面自启服务
 
-日常 Chrome 使用 `--autoConnect` 时，每次建立新的调试连接都需要本人授权。希望免去重复确认时，可单独安装源码目录 `tools/chrome-service/` 中的用户服务，详见该目录的 README。服务随桌面登录启动，首次调用时打开独立的研究 Chrome。所需网站要在这个窗口单独登录。它仅通过当前用户的本地套接字和浏览器管道连接。
+希望 Codex、Claude Code、pi 的 MCP 扩展和 VS Code 共用独立的研究窗口时，按[安装与多客户端接入指南](https://github.com/fan693/undermind-literature-review-skill/blob/main/tools/chrome-service/README.md)操作。服务在 Linux 图形桌面登录后自动启动。首次调用浏览器工具时打开专用 Chrome，学术网站需要在该窗口单独登录。
 
-普通技能包和插件包均不安装此服务。服务和插件各自提供浏览器入口，请按需要选择一种。使用日常 Chrome 的会话时，仍需按浏览器提示授权。
+在源码根目录执行以下命令即可单独安装服务并检查状态。需要 Google Chrome、Node.js 22.12 以上、npm 和 systemd 用户会话。最后一条命令只输出连接片段，可将 `generic` 换为 `codex`、`claude`、`pi` 或 `vscode`。
+
+```bash
+python3 tools/chrome-service/manage.py install
+python3 tools/chrome-service/manage.py status
+python3 tools/chrome-service/manage.py client-config --client generic
+```
+
+普通技能包和插件包都不安装此服务。转发使用私有 Unix 套接字和浏览器管道。仅接入信任的本机客户端，注意所有客户端共用研究标签页。需要保留日常浏览器连接时可以继续使用下面的插件。
 
 ## 可选的 Chrome 插件
 
@@ -111,4 +119,14 @@ CI 另外在 Python 3.10 运行台账、安装、索引和 Word 兼容测试。�
 
 ```bash
 python3 -BS tools/check_plugin_install.py dist/undermind-literature-review-2.2.2-plugin.zip
+```
+
+
+### 单独构建桌面服务
+
+在干净的源码提交上运行以下命令，指定新的输出目录。构建仅从 Git 提交读取服务文件及许可文档。ZIP 文件名包含提交短标识，旁边的校验文件可用于核对传输。请从可信来源核对校验值，避免分享运行过的安装目录。
+
+```bash
+python3 -BS tools/build_chrome_service.py dist/chrome
+(cd dist/chrome && sha256sum -c *.sha256)
 ```

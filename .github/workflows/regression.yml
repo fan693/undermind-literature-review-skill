@@ -16,12 +16,30 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: ${{ matrix.python }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
+      - name: Check history and the standalone desktop service
+        if: matrix.python == '3.12'
+        env:
+          CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS: "1"
+          CHROME_DEVTOOLS_MCP_NO_USAGE_STATISTICS: "1"
+        run: |
+          python -BS tools/check_public_history.py
+          export_dir="$(mktemp -d)"
+          python -BS tools/build_chrome_service.py "$export_dir"
+          (cd "$export_dir" && sha256sum -c *.sha256 && python -m zipfile -e *.zip .)
+          service="$export_dir/undermind-review-chrome"
+          npm ci --prefix "$service" --ignore-scripts --no-audit --no-fund
+          python -BS tools/check_chrome_service.py --package "$service"
+          node --test "$service/test_bridge.mjs"
+          for client in generic claude vscode pi codex; do
+            python -BS "$service/manage.py" client-config --client "$client" --root "$RUNNER_TEMP/fixture" >/dev/null
+          done
       - name: Install document tools
         run: |
           sudo apt-get update
@@ -56,6 +74,7 @@ jobs:
             python -S scripts/review.py dist install "$archive" "$target" --apply
             python -S scripts/review.py dist verify "$target"
             python -S "$target/scripts/review.py" --version
+            test ! -e "$target/tools/chrome-service"
             cmp LICENSE "$target/references/LICENSE.md"
             for doc in THIRD_PARTY_NOTICES.md SECURITY.md CONTRIBUTING.md; do
               cmp "$doc" "$target/references/$doc"

@@ -97,8 +97,8 @@ class DesktopService(unittest.TestCase):
         profile.mkdir(mode=0o700)
         marker = profile / "fixture"
         marker.write_bytes(b"preserve")
-        unit = self.folder / manage.UNIT
-        with patch.object(manage, "UNIT_FILE", unit), \
+        unit = self.folder / manage.Service().unit
+        with patch.object(manage, "UNIT_DIR", self.folder), \
                 patch.object(manage, "system", return_value=False), \
                 patch.object(manage.shutil, "which", return_value="/usr/bin/mock"), \
                 patch.object(manage.subprocess, "check_output", return_value="22.16.0"), \

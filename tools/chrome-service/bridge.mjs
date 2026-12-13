@@ -8,7 +8,12 @@ import {createInterface} from 'node:readline';
 import {fileURLToPath} from 'node:url';
 
 const home = fileURLToPath(new URL('.', import.meta.url));
-const runtime = '/run/user/' + process.getuid() + '/undermind-review-chrome';
+const instance = (process.argv[2] === 'serve' ? process.argv[4] : process.argv[3]) ??
+  'undermind-review-chrome';
+if (!/^undermind-review-chrome(-[a-z][a-z0-9-]{0,23})?$/.test(instance)) {
+  throw new Error('Invalid service name');
+}
+const runtime = join('/run/user', String(process.getuid()), instance);
 const endpoint = join(runtime, 'mcp.sock');
 process.umask(0o077);
 
@@ -144,7 +149,7 @@ function serve() {
 if (process.argv[2] === 'serve') serve();
 if (process.argv[2] === 'connect') {
   try { connect(); } catch {
-    console.error('Research browser offline. Check systemctl --user status undermind-review-chrome.');
+    console.error('Research browser offline. Check systemctl --user status ' + instance);
     process.exitCode = 1;
   }
 }

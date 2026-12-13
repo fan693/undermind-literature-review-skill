@@ -31,3 +31,21 @@ Papers/
 /draft.md
 /manuscript.md
 /dist/
+
+# Private desktop launchers, client exports and browser state
+/.claude.json
+/.claude/
+/.codex/config.toml
+/.cursor/mcp.json
+/.vscode/mcp.json
+/.pi/mcp/
+/mcp.json
+/client-configs/
+/tools/chrome-service/profile/
+/tools/chrome-service/workspace/
+/tools/chrome-service/installed.json
+/tools/chrome-service/connect
+/tools/chrome-service/*-mcp.json
+/tools/chrome-service/mcp.json
+/tools/chrome-service/*.toml
+/tools/chrome-service/*.service

@@ -1,48 +1,134 @@
-# 可选的研究浏览器服务
+# 可选的 Chrome 桌面服务
 
-需要在 Linux 图形桌面频繁使用 Chrome DevTools MCP 时，可让 systemd 在登录桌面时启动用户服务。首次调用浏览器工具时会自动打开一个专用 Chrome 窗口。新连接复用该浏览器，关闭窗口后可在下一次调用时重新打开。普通技能、离线查账和导出文稿都可以独立使用。
+在 Linux 桌面上，让 Codex、Claude Code、pi 的 MCP 扩展和 VS Code 共用一个研究浏览器。服务在用户登录图形桌面时启动，第一次调用浏览器工具时才打开 Chrome。关闭浏览器后，下一次调用会重新打开它。启动服务不需要先运行 Codex。
 
-## 安装前
+只使用本地台账、文稿导出或已有浏览器连接时，可以跳过本目录。安装技能包或插件包不会自动安装本服务。
 
-- 使用普通用户的 Linux 桌面，需有活动的 systemd 用户会话、`graphical-session.target` 及 `/run/user/<UID>`。准备好 Google Chrome、Node.js 22.12 或更新版、npm 和 Python 3.10 以上。建议 Python 3.11 以上，3.10 自动编辑 Codex 配置需要已有的 tomli 或 toml 模块。
-- 只在可信电脑上启用。服务能控制研究窗口中的所有标签页，同一用户身份下的其他本机程序也能访问服务。多个 Codex 会话共享这些标签页，操作前先核对页面编号。请避免在研究窗口打开无关的私人页面。
-- 服务使用独立的持久化资料目录。首次使用时，在研究窗口自行登录学术网站和馆藏系统。不会导入日常浏览器的 Cookie 或密码。站点登录过期、验证码和订阅授权仍由本人完成。
-- [Chrome 对现有会话的连接授权](https://developer.chrome.com/blog/chrome-devtools-mcp-debug-your-browser-session)仍然有效。这个服务通过 Chrome DevTools MCP 启动[独立的浏览器配置](https://developer.chrome.com/blog/remote-debugging-port)，使用管道和私有 Unix 套接字，避免开放 TCP 调试端口。
+## 选择浏览器
 
-## 安装并连接 Codex
+| 想要的效果 | 入口 |
+| --- | --- |
+| 多款本机客户端共用研究标签页，减少重复的连接授权 | 安装本服务，各客户端运行同一个 `connect` |
+| 直接操作日常 Chrome 已有的标签页 | 沿用插件的 `--autoConnect`，按 Chrome 提示确认 |
 
-从本目录执行。初次安装需联网，以锁文件校验并安装 chrome-devtools-mcp 1.16.0。运行时直接使用已安装版本。
+本服务通过 [Chrome DevTools MCP](https://github.com/ChromeDevTools/chrome-devtools-mcp) 启动[独立的持久化资料目录](https://developer.chrome.com/blog/remote-debugging-port)。首次使用时，在研究窗口自行登录需要的网站。不会复制日常 Chrome 的 Cookie、密码或历史记录。登录过期、验证码及订阅授权仍由本人处理。日常浏览器仍按 [Chrome 原有规则](https://developer.chrome.com/blog/chrome-devtools-mcp-debug-your-browser-session)请求连接许可。
+
+**只给可信任的客户端接入。** 服务通过私有 Unix 套接字和浏览器管道通信，不开放 TCP 调试端口。同一系统用户下的程序可能访问服务，所有已接入客户端都能操作研究窗口里的标签页。每次操作前先核对页面编号，不要在该窗口处理无关的私人信息。服务启用部分敏感网络头脱敏，页面、正文和工具返回内容仍可能包含隐私数据。各客户端自己的授权设置继续生效。
+
+## 安装一次
+
+需要普通用户的 Linux 图形桌面、运行中的 systemd 用户会话、`/run/user/<UID>`、Google Chrome、Node.js 22.12 或更新版本、npm 和 Python 3.10 以上。自动修改 Codex 配置推荐 Python 3.11 以上。Python 3.10 需要本机已有 tomli 或 toml 才能使用 `--codex`。手动配置和其他客户端不需要这些模块。
+
+在源码的 `tools/chrome-service/` 或独立 ZIP 解压后的 `undermind-review-chrome/` 目录里打开终端，先检查环境。
 
 ```bash
-python3 manage.py install --codex
-python3 manage.py status
+systemctl --user is-active graphical-session.target
+google-chrome --version
+node --version
+npm --version
+python3 --version
 ```
 
-默认安装在 `~/.local/share/undermind-review-chrome`。可在安装时用 `--root /绝对路径` 指定 Git 仓库外的独立目录。以后从安装目录调用其中的 `manage.py` 即可。目录和套接字仅限当前用户访问。安装不需要 sudo，不改开机登录设置。
-
-`--codex` 会把当前用户的 `chrome-devtools` 入口切换到新服务，影响其他使用该入口的项目。已有简单命令时只替换命令行，保留原值以便卸载恢复。自定义参数或停用的配置需手动检查。省略该选项可单独安装服务，自行将 MCP 客户端的 stdio 命令设为安装目录内的 `connect`，不传参数。不要同时选用插件的 `--autoConnect` 入口，否则仍可能请求连接日常浏览器。
-
-重新打开 Codex 后使用 `chrome-devtools` 的 `list_pages` 验证。服务只转发工具调用，不共享编辑器根目录。需要文件操作时使用安装目录内的 `workspace/`。使用 `systemctl --user status undermind-review-chrome.service` 查看状态。若找不到服务端，连接会直接停止。恢复服务后重新连接。
-
-## 其他客户端
-
-同机支持 MCP stdio 的客户端可以共用 `connect`，无需启动 Codex。Claude Code 可用 `claude mcp add --scope user --transport stdio chrome-devtools -- /安装目录/connect`。VS Code 在用户级 `mcp.json` 的 `servers` 下添加同名服务，`type` 为 `stdio`，`command` 为绝对路径，`args` 为空数组。使用 pi 的 MCP 桥接扩展时，保留该扩展原有的服务名和其他配置，把 Chrome 的命令改为同一个入口并清空旧启动参数。请勿覆盖已有同名服务。
-
-服务集中启用 Chrome DevTools MCP 的敏感网络头脱敏选项。它仅遮盖部分字段，页面和请求正文仍可能包含私人数据。浏览器文件工具共用服务目录内的 `workspace/`。客户端本身的工具确认设置继续生效。
-
-## 暂停、恢复和卸载
-
-停止或卸载会关闭专用浏览器，先保存研究窗口中的未提交内容。暂停后保留 Codex 的专用入口，恢复后即可再次使用。
+确认第一行返回 `active`。以下两种安装方式选一种。首次需要联网获取锁定的 chrome-devtools-mcp 1.16.0，安装过程用 `npm ci --ignore-scripts`，运行时不通过 npx 下载。无需 sudo。
 
 ```bash
+# 只安装服务，所有客户端都由自己选择
+python3 manage.py install
+```
+
+```bash
+# 或者同时为已配置的 Codex 切换用户级 chrome-devtools 入口
+python3 manage.py install --codex
+```
+
+默认目录为 `~/.local/share/undermind-review-chrome`。自选目录时给安装命令加上 `--root "/绝对路径"`，使用 Git 仓库外独立、当前用户私有的空目录。此后将下文的 `service` 换成实际目录。从安装目录运行其中的管理脚本，无需保留源码。
+
+```bash
+service="$HOME/.local/share/undermind-review-chrome"
+python3 "$service/manage.py" status
+```
+
+正常输出包括 `enabled`、`active` 和 `Ready`。自启的时间点是**登录图形桌面后**，服务不会更改系统的自动登录设置。浏览器文件工具的工作范围为安装目录内的 `workspace/`。需要导入文件时，请先将允许使用的副本放到那里。
+
+## 接入客户端
+
+所有客户端共用同一条本机 stdio 命令 `$service/connect`，不传参数。配置文件里使用生成的绝对路径。下列 `client-config` 命令只在终端输出配置片段，不读取账户设置或替你写入客户端。生成内容含本机路径，留在本机。不要把整个客户端配置、安装目录或登录资料放进仓库。
+
+### Codex
+
+已选择 `install --codex` 时不必再添加。该选项使用已有的 `config.toml`。没有同名入口时添加一节，已有简单命令时仅替换启动行并记录原值。遇到自定义参数、禁用的服务或其他冲突会停止。需要手动配置时运行以下命令，将输出合并到[用户配置](https://developers.openai.com/codex/mcp/)，避免出现重复表。
+
+```bash
+python3 "$service/manage.py" client-config --client codex
+```
+
+重启客户端，使用 `codex mcp get chrome-devtools` 检查命令。避免同时启用插件的自动连接入口，否则仍可能询问是否连接日常浏览器。
+
+### Claude Code
+
+在终端检查 `claude mcp list`。没有同名服务时，用 [Claude Code 的用户范围](https://code.claude.com/docs/en/mcp)添加单个 JSON 条目。已有同名服务时先保存原设置，再选择是否替换。
+
+```bash
+entry="$(python3 "$service/manage.py" client-config --client claude)" &&
+  claude mcp add-json --scope user chrome-devtools "$entry"
+claude mcp get chrome-devtools
+```
+
+重开会话后可用 `/mcp` 确认。撤销本次新增的入口可用 `claude mcp remove chrome-devtools --scope user`。
+
+### pi 的 MCP 扩展
+
+pi 的接入方式取决于已安装的扩展。以下示例适用于按 `servers.chrome` 读取本地 stdio 服务的桥接扩展。请先核对你的扩展采用的配置格式。
+
+```bash
+python3 "$service/manage.py" client-config --client pi
+```
+
+保留原有服务名、其他服务及超时设置，仅合并生成的 `command` 和空的 `args`。原来传给浏览器的 `--autoConnect`、`--workspace` 等参数不能再传给 `connect`。使用 `mcpServers` 的扩展可改用 `--client generic`。通过扩展自己的重连命令或新会话重新加载，确认同一浏览器只由一个扩展管理。撤销时恢复该条目的旧命令和参数。
+
+### VS Code
+
+```bash
+python3 "$service/manage.py" client-config --client vscode
+```
+
+在命令面板执行 `MCP: Open User Configuration`，将输出中的 `servers.chrome-devtools` 合并到[用户级 mcp.json](https://code.visualstudio.com/docs/agents/reference/mcp-configuration) 的 `servers` 对象，保留已有的其他服务及 `inputs`。通过 `MCP: List Servers` 选择本机配置中的 `chrome-devtools` 并启动。需要时重新加载窗口。使用远端或云端会话时，先核对命令实际执行的主机。撤销时只移除新增条目。
+
+### 通用 stdio 客户端
+
+```bash
+python3 "$service/manage.py" client-config --client generic
+```
+
+适用于接受 `mcpServers` 的本地客户端。只支持 HTTP 的客户端无法直接使用本机启动命令。
+
+## 验证、暂停和卸载
+
+在两个客户端里调用 `list_pages`，用研究窗口新开的测试标签核对结果。仅能列出工具说明 MCP 传输已就绪，调用浏览器工具后才能验证 Chrome。服务离线时会停止连接，不会改用日常浏览器。
+
+- 找不到服务时，检查 `systemctl --user status undermind-review-chrome.service` 以及当前是否已登录图形桌面。
+- 只看到其他浏览器的标签时，核对客户端指向的 `connect` 路径，并检查是否同时启用了 `--autoConnect`。
+- 停止或卸载会关闭研究浏览器。先保存工作，再选择下面的操作。暂停后各客户端仍指向服务。
+
+```bash
+# 暂停并取消登录自启
 systemctl --user disable --now undermind-review-chrome.service
+# 恢复并重新启用登录自启
 systemctl --user enable --now undermind-review-chrome.service
 ```
 
-从安装目录运行 `python3 manage.py uninstall` 即可取消自启并移除服务，保留 `profile/` 和 `workspace/`。若安装时使用了 `--codex`，卸载器会尝试恢复原有命令，发现冲突时停止。恢复旧入口后，连接日常浏览器会按 Chrome 的规则请求授权。请勿将整个安装目录打包或放入版本库。
+卸载用 `python3 "$service/manage.py" uninstall`。保留 `profile/` 和 `workspace/`。安装时使用过 `--codex` 的，卸载器会尝试恢复由它改动的命令，发现冲突时停止。手动配置的客户端要分别撤销。更新时可卸载后在相同目录安装新包，重新选择是否切换 Codex。
 
-## 本地检查
+## 维护者复验
 
-在独立仓库根目录执行 `python3 -B -m unittest discover -s tools/tests -v`。从本目录单独执行 `node --test test_bridge.mjs` 可检查多个客户端的请求和取消是否隔离。上述测试使用模拟数据。
+从完整源码根目录运行 `python3 -B -m unittest discover -s tools/tests -v`。在有现用服务的机器上可用独立实例复验。以下命令使用不同的用户单元、浏览器资料目录和套接字，不改正式客户端配置。每次选用尚未占用的实例名。
 
-本工具随项目以 MIT 许可提供。浏览器和 npm 依赖各自遵守上游许可，详见仓库的 THIRD_PARTY_NOTICES.md。
+```bash
+trial="$(mktemp -d)"
+python3 tools/chrome-service/manage.py install --root "$trial" --instance smoke
+python3 "$trial/manage.py" status
+python3 -BS tools/check_chrome_service.py --installed "$trial"
+python3 "$trial/manage.py" uninstall
+```
+
+测试会启动两个客户端，在独立浏览器中打开、验证并关闭一个临时标签。卸载后测试目录仍包含该实例的资料。请按本机需要处理，避免分享。项目代码采用 MIT 许可，依赖许可见 THIRD_PARTY_NOTICES.md。
