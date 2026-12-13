@@ -26,7 +26,7 @@ SKILL = Path(__file__).resolve().parents[1]
 
 COMMANDS = {
     "ledger": ("ledger", "台账与纳排记录"),
-    "search": ("search_audit", "多来源检索记录"),
+    "search": ("search_audit", "多库在线检索、题录导入和查漏记录"),
     "match": ("match_downloads", "匹配本地论文"),
     "versions": ("version_report", "论文版本报告"),
     "experiments": ("experiment_evidence", "实验对照"),

@@ -2,13 +2,13 @@
 
 `undermind-literature-review` 把 Undermind、Google 学术和学科数据库的检索结果放进同一份台账。按同一标准筛选、核读和记录页码或图表位置，再生成带 IEEE 引文的可编辑中文 Word 稿。
 
-**V2.2.2 开源候选版** · [MIT 许可证](LICENSE) · [第三方声明](THIRD_PARTY_NOTICES.md) · [参与开发](CONTRIBUTING.md) · [安全与隐私](SECURITY.md)
+**V2.3.0 多库检索** · [MIT 许可证](LICENSE) · [第三方声明](THIRD_PARTY_NOTICES.md) · [参与开发](CONTRIBUTING.md) · [安全与隐私](SECURITY.md)
 
 Copyright (c) 2026 fan693。项目独立维护，与 Undermind、Google 或其他检索服务没有官方隶属关系。MIT 许可涵盖本项目的原创代码、工作流、提示词、模板、文档和测试。外部服务访问权、论文、数据库内容与用户自己的研究资料由各自的权利人管理。
 
 ## 第一次使用
 
-V2.2.2 支持 Linux 和 WSL。台账、状态、索引和安装包管理使用 Python 3.10 及以上版本的标准库。在线检索依赖宿主提供的连接和用户已有的访问权限。整理本地资料无需连接浏览器。
+V2.3.0 支持 Linux 和 WSL。台账、状态、索引和安装包管理使用 Python 3.10 及以上版本的标准库。四个题录接口使用 Python 标准库，Undermind 使用宿主连接，馆藏访问需本人已有权限。整理本地资料无需连接浏览器。
 
 从可信的源码根目录或已校验、解压的技能包根目录运行。脚本位置记录为绝对路径，之后可以切换到课题目录。
 
@@ -59,9 +59,18 @@ python -B "$cli" doctor --require publish
 
 默认 `publish` 生成供本人续做的完整本地归档，含工作区标识、台账和已登记的原文。对外提供成稿用 `publish --share`，按需加 `--pdf`。分享前检查成稿中的隐藏引文键和链接查询参数。两种模式都只在本地生成文件。[交付说明](references/publishing.md)
 
+## 直接检索论文
+
+```bash
+python3 -BS "$cli" search - fetch --query "robot cinematography" --limit 5
+python3 -BS "$cli" search - scholar --query '"robot cinematography"'
+```
+
+第一条独立查询将关键词发给 OpenAlex、Semantic Scholar、Crossref 和 arXiv。可用 `--providers` 限定来源。第二条生成 Google 学术链接，支持导入本人导出的 RefMan 题录。两条都不写课题。检索式、按 DOI 核对、双向引文、分页重试与合账见[多库检索指南](references/online-search.md)。从 V2.2 升级时请从可信的新包使用新版安装器，详见[升级步骤](references/v2.2.md)。
+
 ## 复用日常 Chrome 检索馆藏
 
-在日常 Chrome 已登录图书馆的标签页中执行检索、核对来源并保存 PDF。技能默认只复用现有页面，不新开浏览器、窗口或标签页。需要授权时由本人确认。没有合适页面时会停下说明。[原页检索与下载](references/operations.md#用-chrome-检索与核对全文)
+默认在日常 Chrome 已登录图书馆的标签页中执行检索、核对来源并保存 PDF。已明确配置自启研究窗口的用户可沿用下节的图书馆定位工具。技能默认只复用现有页面，不新开浏览器、窗口或标签页。需要授权时由本人确认。没有合适页面时会停下说明。[原页检索与下载](references/operations.md#用-chrome-检索与核对全文)
 
 ## 可选的 Chrome 桌面自启服务
 
@@ -87,12 +96,12 @@ python3 tools/chrome-service/manage.py client-config --client generic
 
 ```bash
 release="/实际发布包目录"
-market="$HOME/.local/share/undermind-literature-review/plugin-2.2.2"
+market="$HOME/.local/share/undermind-literature-review/plugin-2.3.0"
 plugin="$market/undermind-literature-review"
 (cd "$release" && sha256sum -c SHA256SUMS) &&
   mkdir -p "$(dirname "$market")" &&
   mkdir "$market" &&
-  python3 -m zipfile -e "$release/undermind-literature-review-2.2.2-plugin.zip" "$market" &&
+  python3 -m zipfile -e "$release/undermind-literature-review-2.3.0-plugin.zip" "$market" &&
   python3 -BS "$plugin/scripts/review.py" dist verify "$plugin" --marketplace &&
   codex plugin marketplace add "$plugin" &&
   codex plugin add undermind-literature-review@literature-review
@@ -122,7 +131,7 @@ CI 另外在 Python 3.10 运行台账、安装、索引和 Word 兼容测试。�
 维护者可在构建后运行以下可选检查。它会在临时 HOME 和 CODEX_HOME 内使用本机 Codex CLI，确认源码样例不能直接注册，并逐文件比对插件缓存和原包。此检查不连接浏览器。
 
 ```bash
-python3 -BS tools/check_plugin_install.py dist/undermind-literature-review-2.2.2-plugin.zip
+python3 -BS tools/check_plugin_install.py dist/undermind-literature-review-2.3.0-plugin.zip
 ```
 
 

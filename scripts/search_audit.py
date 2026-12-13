@@ -282,8 +282,10 @@ def status(state):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="review.py search" if argv is not None else None,
                                      description=__doc__)
-    parser.add_argument("state", type=Path)
+    parser.add_argument("state", type=Path, help="台账路径，独立查询或生成链接用 -")
     commands = parser.add_subparsers(dest="command", required=True)
+    from search_online import add_commands, execute
+    add_commands(commands)
     config = commands.add_parser("scope")
     config.add_argument("mode", choices=("new-topic", "fixed-list"))
     config.add_argument("--reopen", action="store_true", help="用户明确放开原固定范围后恢复扩检")
@@ -298,7 +300,9 @@ def main(argv=None):
     resolution.add_argument("--reason", required=True)
     args = parser.parse_args(argv)
     try:
-        if args.command == "status":
+        if args.command in ("fetch", "scholar"):
+            result = execute(args)
+        elif args.command == "status":
             result = status(read_state(args.state))
         else:
             event = read_json(args.event) if args.command == "record" else None
@@ -311,9 +315,11 @@ def main(argv=None):
                 else:
                     result = resolve(state, args.event_id, args.hit_key, args.same_as, args.reason)
         print(json.dumps(result, ensure_ascii=False, indent=2))
+        if result.get("outcome") == "incomplete":
+            return 2
     except (OSError, ValueError) as error:
         parser.exit(1, f"{parser.prog}: {error}\n")
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

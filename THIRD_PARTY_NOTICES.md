@@ -1,6 +1,6 @@
 # 第三方组件与服务
 
-本项目的原创代码和配套文档采用 MIT 许可。以下清单记录 V2.2.2 所用的第三方组件，便于核对安装来源和复用条件。每个组件保留原作者的版权及其自身许可。
+本项目的原创代码和配套文档采用 MIT 许可。以下清单记录 V2.3.0 所用的第三方组件，便于核对安装来源和复用条件。每个组件保留原作者的版权及其自身许可。
 
 ## 通过包管理器安装的依赖
 
@@ -24,6 +24,8 @@
 ## 外部工具和内容
 
 运行环境可包括 Python、Git、Node.js、npm、Poppler、LibreOffice、系统字体、Codex 和 Chrome。各工具由用户在本机安装。CI 使用 GitHub Actions 的 checkout、setup-python 和 setup-node，具体版本由工作流文件记录。
+
+检索脚本通过 Python 标准库访问 [OpenAlex](https://help.openalex.org/api/)、[Semantic Scholar](https://api.semanticscholar.org/api-docs/graph)、[Crossref](https://www.crossref.org/documentation/retrieve-metadata/rest-api/) 和 [arXiv](https://info.arxiv.org/help/api/tou.html)。各服务的授权、限额和数据再利用条件分别适用。Google 学术仅生成链接和导入本地题录。分发包未包含数据库导出内容。
 
 本项目由社区独立维护。Undermind、Google 学术、Chrome 及各数据库的名称用于说明兼容性和检索流程。商标及服务归各自权利人所有。本项目未获得这些服务的官方背书。
 

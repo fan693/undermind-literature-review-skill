@@ -11,6 +11,7 @@ node_modules/
 /state.json.lock
 *.pdf
 *.docx
+*.ris
 *.sqlite
 *.sqlite-*
 *.sqlite3
