@@ -24,6 +24,12 @@ python3 manage.py status
 
 重新打开 Codex 后使用 `chrome-devtools` 的 `list_pages` 验证。服务只转发工具调用，不共享编辑器根目录。需要文件操作时使用安装目录内的 `workspace/`。使用 `systemctl --user status undermind-review-chrome.service` 查看状态。若找不到服务端，连接会直接停止。恢复服务后重新连接。
 
+## 其他客户端
+
+同机支持 MCP stdio 的客户端可以共用 `connect`，无需启动 Codex。Claude Code 可用 `claude mcp add --scope user --transport stdio chrome-devtools -- /安装目录/connect`。VS Code 在用户级 `mcp.json` 的 `servers` 下添加同名服务，`type` 为 `stdio`，`command` 为绝对路径，`args` 为空数组。使用 pi 的 MCP 桥接扩展时，保留该扩展原有的服务名和其他配置，把 Chrome 的命令改为同一个入口并清空旧启动参数。请勿覆盖已有同名服务。
+
+服务集中启用 Chrome DevTools MCP 的敏感网络头脱敏选项。它仅遮盖部分字段，页面和请求正文仍可能包含私人数据。浏览器文件工具共用服务目录内的 `workspace/`。客户端本身的工具确认设置继续生效。
+
 ## 暂停、恢复和卸载
 
 停止或卸载会关闭专用浏览器，先保存研究窗口中的未提交内容。暂停后保留 Codex 的专用入口，恢复后即可再次使用。

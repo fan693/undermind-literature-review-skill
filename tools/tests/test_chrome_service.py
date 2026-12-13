@@ -52,6 +52,7 @@ class DesktopService(unittest.TestCase):
         for forbidden in ("--autoConnect", "--remote-debugging-port", "--no-sandbox", "--browserUrl"):
             self.assertNotIn(forbidden, source)
         self.assertIn("--userDataDir=", source)
+        self.assertIn("--redact-network-headers", source)
         unit = manage.unit_text(self.folder, "/bin/node", "/bin/google-chrome").decode()
         self.assertIn("WantedBy=graphical-session.target", unit)
         self.assertIn("RuntimeDirectoryMode=0700", unit)

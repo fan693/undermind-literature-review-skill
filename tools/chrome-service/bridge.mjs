@@ -103,7 +103,7 @@ function serve() {
     '--executablePath=' + process.argv[3],
     '--ignoreDefaultChromeArg=--password-store=basic',
     '--ignoreDefaultChromeArg=--use-mock-keychain',
-    '--no-usage-statistics', '--no-performance-crux',
+    '--no-usage-statistics', '--no-performance-crux', '--redact-network-headers',
   ], {cwd: workspace, stdio: ['pipe', 'pipe', 'ignore'],
       env: {...process.env, CHROME_DEVTOOLS_MCP_NO_USAGE_STATISTICS: '1',
         CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS: '1', NO_UPDATE_NOTIFIER: '1'}});
