@@ -59,6 +59,12 @@ python -B "$cli" doctor --require publish
 
 默认 `publish` 生成供本人续做的完整本地归档，含工作区标识、台账和已登记的原文。对外提供成稿用 `publish --share`，按需加 `--pdf`。分享前检查成稿中的隐藏引文键和链接查询参数。两种模式都只在本地生成文件。[交付说明](references/publishing.md)
 
+## 可选的 Linux 桌面自启服务
+
+日常 Chrome 使用 `--autoConnect` 时，每次建立新的调试连接都需要本人授权。希望免去重复确认时，可单独安装源码目录 `tools/chrome-service/` 中的用户服务，详见该目录的 README。服务随桌面登录启动，首次调用时打开独立的研究 Chrome。所需网站要在这个窗口单独登录。它仅通过当前用户的本地套接字和浏览器管道连接。
+
+普通技能包和插件包均不安装此服务。服务和插件各自提供浏览器入口，请按需要选择一种。使用日常 Chrome 的会话时，仍需按浏览器提示授权。
+
 ## 可选的 Chrome 插件
 
 已有 `chrome-devtools` 连接时可直接使用 [SKILL.md](SKILL.md)。需要插件提供连接时，在桌面 Chrome 所在设备准备支持 `codex plugin` 的 Codex CLI、Node.js 和 npm。插件通过 npx 加载 [Chrome DevTools MCP 1.16.0](https://github.com/ChromeDevTools/chrome-devtools-mcp/releases/tag/chrome-devtools-mcp-v1.16.0)。使用前请确认网络和服务访问权限。

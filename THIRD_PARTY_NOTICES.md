@@ -17,9 +17,9 @@
 | [Pillow 13.0.0](https://pypi.org/project/pillow/13.0.0/) | 测试用图像 | MIT-CMU |
 | [charset-normalizer 3.5.3](https://pypi.org/project/charset-normalizer/3.5.3/) | 测试环境的编码支持 | MIT |
 | [marked 17.0.5](https://www.npmjs.com/package/marked/v/17.0.5) | Markdown 解析 | MIT |
-| [chrome-devtools-mcp 1.16.0](https://www.npmjs.com/package/chrome-devtools-mcp/v/1.16.0) | 可选浏览器插件，通过 npx 启动 | Apache-2.0，另见上游 THIRD_PARTY_NOTICES |
+| [chrome-devtools-mcp 1.16.0](https://www.npmjs.com/package/chrome-devtools-mcp/v/1.16.0) | 可选浏览器插件通过 npx 启动，独立桌面服务使用 npm ci | Apache-2.0，另见上游 THIRD_PARTY_NOTICES |
 
-具体版本和校验值见 `requirements*.txt` 与 `package-lock.json`。浏览器服务版本单独固定在插件的 `.mcp.json`。复用或重新分发第三方文件时，请查看所取得发行包的完整许可和附加声明。将来若将库、字体或二进制文件直接打包，需要同时更新此清单并随包提供所需的许可与归属信息。
+具体版本和校验值见 `requirements*.txt` 与 `package-lock.json`。插件版本固定在 `.mcp.json`。源码中的可选 Linux 桌面服务使用独立的 `tools/chrome-service/package-lock.json` 和用户安装的 Chrome、systemd。自动编辑 Codex 配置首选 Python 3.11 标准库，Python 3.10 可使用本机现有的 [tomli](https://github.com/hukkin/tomli) 或 [toml](https://github.com/uiri/toml) 模块（MIT）。复用或重新分发第三方文件时，请查看所取得发行包的完整许可和附加声明。将来若将库、字体或二进制文件直接打包，需要同时更新此清单并随包提供所需的许可与归属信息。
 
 ## 外部工具和内容
 

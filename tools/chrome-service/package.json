@@ -1,0 +1,9 @@
+{
+  "name": "undermind-review-chrome",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "dependencies": {
+    "chrome-devtools-mcp": "1.16.0"
+  }
+}
