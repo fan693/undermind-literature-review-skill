@@ -219,6 +219,65 @@ def check_root(root):
                       and not (item.stat().st_mode & 0o077), "Private directories required")
 
 
+def library_url(value):
+    # Share the bridge's narrow URL format. Never persist a login redirect or query.
+    check(isinstance(value, str) and len(value) <= 2048 and re.fullmatch(
+        r"https://(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}(?:/[a-zA-Z0-9._~/-]*)?",
+        value) and not {".", ".."}.intersection(value.split("/")),
+        "Use a lowercase HTTPS host and a public entry path without credentials or parameters")
+    return value
+
+
+def read_library(root):
+    path = root / "library.json"
+    if not path.exists() and not path.is_symlink():
+        return None
+    info = path.lstat()
+    check(not path.is_symlink() and path.is_file() and info.st_uid == os.getuid()
+          and not info.st_mode & 0o077 and info.st_size <= 4096,
+          "Expected a private, user-owned library configuration")
+    data = json.loads(path.read_bytes())
+    check(isinstance(data, dict) and set(data) == {"url"}, "Invalid library configuration")
+    return library_url(data["url"])
+
+
+def configure_library(root, url):
+    path = root / "library.json"
+    current = read_library(root)
+    if url is None:
+        if current:
+            path.unlink()
+    else:
+        atomic(path, json.dumps({"url": library_url(url)}).encode())
+
+
+def locate_library(service):
+    """Use the service's own socket, regardless of the client's other browser plugins."""
+    with socket.socket(socket.AF_UNIX) as peer:
+        peer.settimeout(40)
+        peer.connect(str(service.endpoint))
+        with peer.makefile("rb") as reader:
+            def rpc(method, params, number=None):
+                req = {"jsonrpc": "2.0", "method": method, "params": params}
+                if number is not None:
+                    req["id"] = number
+                peer.sendall(json.dumps(req).encode() + b"\n")
+                if number is not None:
+                    response = json.loads(reader.readline(65536))
+                    check(response.get("id") == number and "result" in response,
+                          "Check the active library configuration and restart the service")
+                    return response["result"]
+
+            rpc("initialize", {"clientInfo": {"name": "library-check", "version": "1"},
+                               "capabilities": {}, "protocolVersion": "2025-06-18"}, 1)
+            rpc("notifications/initialized", {})
+            result = rpc("tools/call", {"name": "locate_library_page", "arguments": {}}, 2)
+            info = json.loads(result["content"][0]["text"])
+            check(not result.get("isError") and info.get("state") == "located",
+                  "Library page unavailable. Check the research window, login or network.")
+            return info
+
+
 def install(root, codex, service=Service()):
     check_root(root)
     if service.file.exists() or service.file.is_symlink():
@@ -249,8 +308,9 @@ def install(root, codex, service=Service()):
         patched, state["codex"] = configure(raw, root / "connect")
         state["config"] = str(CONFIG)
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    read_library(root)
     check(all(p.name in {"profile", "workspace"} and p.is_dir() and not p.is_symlink()
-              for p in root.iterdir()), "Choose an empty installation directory")
+              for p in root.iterdir() if p.name != "library.json"), "Choose an empty installation directory")
     written = False
     try:
         for file in FILES:
@@ -307,13 +367,17 @@ def uninstall(root, service):
     service.file.unlink()
     system("daemon-reload")
     remove_files(root)
-    print("Uninstalled. Retained private profile and workspace in", root)
+    print("Uninstalled. Retained private profile, workspace and any library settings in", root)
 
 
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["install", "status", "uninstall", "client-config"])
+    parser.add_argument("action", choices=["install", "status", "uninstall", "client-config",
+                                           "configure-library", "locate-library"])
+    library = parser.add_mutually_exclusive_group()
+    library.add_argument("--url", help="Stable public library homepage")
+    library.add_argument("--clear", action="store_true", help="Disable automatic browser startup")
     parser.add_argument("--codex", action="store_true", help="Switch the user's chrome-devtools command during install")
     parser.add_argument("--client", choices=("codex", "claude", "vscode", "pi", "generic"))
     parser.add_argument("--instance", help="Separate service for an isolated install, e.g. smoke")
@@ -321,6 +385,8 @@ def main():
     args = parser.parse_args()
     if (args.action == "client-config") != bool(args.client):
         parser.error("Use client-config with --client")
+    if (args.action == "configure-library") != (args.url is not None or args.clear):
+        parser.error("Use configure-library with --url or --clear")
     if args.codex and args.action != "install":
         parser.error("--codex is an installation option")
     check(sys.platform == "linux" and os.getuid() != 0, "Use a Linux desktop session as a regular user")
@@ -340,6 +406,15 @@ def main():
         install(root, args.codex, service)
     elif args.action == "uninstall":
         uninstall(root, service)
+    elif args.action == "configure-library":
+        owned(root, service)
+        configure_library(root, args.url)
+        print("Save work in the research browser before applying changes with")
+        print("systemctl --user restart", service.unit)
+    elif args.action == "locate-library":
+        owned(root, service)
+        check(read_library(root), "Library startup is disabled")
+        print(json.dumps(locate_library(service)))
     else:
         state = owned(root, service)
         system("is-enabled", service.unit)
@@ -349,6 +424,7 @@ def main():
             check(str(CONFIG) == state["config"] and
                   (server_settings(CONFIG.read_text()) or {}).get("command") == str(root / "connect"),
                   "Check Codex configuration")
+        print("Library startup configured" if read_library(root) else "Library startup disabled")
         print("Ready", root / "connect")
 
 

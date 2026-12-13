@@ -49,3 +49,4 @@ Papers/
 /tools/chrome-service/mcp.json
 /tools/chrome-service/*.toml
 /tools/chrome-service/*.service
+/tools/chrome-service/library.json

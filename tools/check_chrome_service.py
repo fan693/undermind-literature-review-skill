@@ -50,6 +50,7 @@ class Client:
         if not {"list_pages", "new_page", "evaluate_script", "close_page"} <= {t["name"] for t in tools}:
             raise ValueError("Expected browser tools are missing")
         print(f"Discovered {len(tools)} tools")
+        return {t["name"] for t in tools}
 
     def call(self, name, **arguments):
         result = self.rpc("tools/call", {"name": name, "arguments": arguments})
@@ -97,7 +98,11 @@ def main():
     targets = parser.add_mutually_exclusive_group(required=True)
     targets.add_argument("--package", type=Path, help="Extracted package with npm ci dependencies")
     targets.add_argument("--installed", type=Path, help="Installed service root")
+    parser.add_argument("--test-tab", action="store_true", help="Open a temporary tab in a test instance")
     args = parser.parse_args()
+    if args.test_tab and (not args.installed or not json.loads(
+            (args.installed / "installed.json").read_text()).get("instance")):
+        parser.error("--test-tab requires an installed, named test instance")
     if args.package:
         # Tool discovery is lazy. Do not request a browser in offline CI.
         command = ["node", str(args.package / "node_modules/.bin/chrome-devtools-mcp"),
@@ -107,12 +112,22 @@ def main():
         command = [str(args.installed.resolve() / "connect")]
     first = Client(command)
     try:
-        first.discover()
+        names = first.discover()
         if args.installed:
             second = Client(command)
             try:
-                second.discover()
-                test_browser(first, second)
+                if second.discover() != names:
+                    raise ValueError("Clients see different tools")
+                configured = (args.installed / "library.json").exists()
+                if configured != ("locate_library_page" in names):
+                    raise ValueError("Restart the service after applying library settings")
+                if configured:
+                    a, b = (json.loads(c.call("locate_library_page")) for c in (first, second))
+                    if a.get("state") != "located" or not isinstance(a.get("pageId"), int) or a != b:
+                        raise ValueError("Library page changed between clients")
+                    print("Both clients resolved the same library page")
+                elif args.test_tab:
+                    test_browser(first, second)
             finally:
                 second.close()
     finally:

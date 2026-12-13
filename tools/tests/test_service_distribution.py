@@ -83,7 +83,7 @@ class ServiceArchive(unittest.TestCase):
                         "-c", "commit.gpgsign=false", *args], cwd=self.root, env=env, check=True)
 
     def test_untracked_browser_state_cannot_enter_archive(self):
-        for name in ("profile/Cookies", "workspace/private.txt", "installed.json",
+        for name in ("profile/Cookies", "workspace/private.txt", "installed.json", "library.json",
                      "connect", "client-configs/pi.json", "node_modules/demo/code.js"):
             path = self.source / name
             path.parent.mkdir(parents=True, exist_ok=True)

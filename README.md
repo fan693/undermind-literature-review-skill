@@ -65,7 +65,7 @@ python -B "$cli" doctor --require publish
 
 ## 可选的 Chrome 桌面自启服务
 
-独立研究窗口有自己的登录状态。仅复用日常 Chrome 时可跳过本节。希望 Codex、Claude Code、pi 的 MCP 扩展和 VS Code 共用独立的研究窗口时，按[安装与多客户端接入指南](https://github.com/fan693/undermind-literature-review-skill/blob/main/tools/chrome-service/README.md)操作。服务在 Linux 图形桌面登录后自动启动。首次调用浏览器工具时打开专用 Chrome，学术网站需要在该窗口单独登录。
+独立研究窗口有自己的登录状态。仅复用日常 Chrome 时可跳过本节。希望 Codex、Claude Code、pi 的 MCP 扩展和 VS Code 共用独立的研究窗口时，按[安装与多客户端接入指南](https://github.com/fan693/undermind-literature-review-skill/blob/main/tools/chrome-service/README.md)操作。服务在 Linux 图形桌面登录后自动启动。默认首次调用时打开专用 Chrome。也可用 `configure-library` 指定图书馆主页，登录桌面后自动打开研究窗口。后续用 `locate_library_page` 定位原页，学校账号需要在该窗口单独登录。
 
 在源码根目录执行以下命令即可单独安装服务并检查状态。需要 Google Chrome、Node.js 22.12 以上、npm 和 systemd 用户会话。最后一条命令只输出连接片段，可将 `generic` 换为 `codex`、`claude`、`pi` 或 `vscode`。
 

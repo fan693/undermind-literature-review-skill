@@ -47,6 +47,36 @@ class DesktopService(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.folder = Path(temp.name).resolve()
 
+    def test_library_is_optional_private_and_reversible(self):
+        root = self.folder
+        url = "https://library.example.edu/index"
+        self.assertIsNone(manage.read_library(root))
+        manage.configure_library(root, url)
+        self.assertEqual(manage.read_library(root), url)
+        settings = root / "library.json"
+        self.assertEqual(settings.stat().st_mode & 0o777, 0o600)
+        for bad in ("http://library.example.edu", url + "?ticket=secret", url + "#token",
+                    "https://user@example.edu/", "https://example.edu/../login", "https://127.0.0.1"):
+            with self.assertRaises(ValueError):
+                manage.configure_library(root, bad)
+            self.assertEqual(manage.read_library(root), url)
+        manage.remove_files(root)
+        self.assertEqual(manage.read_library(root), url)
+        manage.configure_library(root, None)
+        self.assertFalse(settings.exists())
+
+    def test_library_settings_reject_symlinks_and_public_files(self):
+        path = self.folder / "library.json"
+        path.symlink_to(self.folder / "missing")
+        with self.assertRaises(ValueError):
+            manage.configure_library(self.folder, None)
+        self.assertTrue(path.is_symlink())
+        path.unlink()
+        manage.configure_library(self.folder, "https://library.example.edu")
+        path.chmod(0o644)
+        with self.assertRaises(ValueError):
+            manage.read_library(self.folder)
+
     def test_no_debug_port_or_login_profile(self):
         source = (SERVICE / "bridge.mjs").read_text()
         for forbidden in ("--autoConnect", "--remote-debugging-port", "--no-sandbox", "--browserUrl"):

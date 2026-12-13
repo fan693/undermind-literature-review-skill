@@ -1,6 +1,6 @@
 # 可选的 Chrome 桌面服务
 
-在 Linux 桌面上，让 Codex、Claude Code、pi 的 MCP 扩展和 VS Code 共用一个研究浏览器。服务在用户登录图形桌面时启动，第一次调用浏览器工具时才打开 Chrome。关闭浏览器后，下一次调用会重新打开它。启动服务不需要先运行 Codex。
+在 Linux 桌面上，让 Codex、Claude Code、pi 的 MCP 扩展和 VS Code 共用一个研究浏览器。服务在用户登录图形桌面时启动，默认在第一次调用浏览器工具时打开 Chrome。也可以指定图书馆主页，让研究窗口在登录桌面后直接就绪。关闭浏览器后，下一次调用会重新打开它。启动服务不需要先运行 Codex。
 
 只使用本地台账、文稿导出或已有浏览器连接时，可以跳过本目录。安装技能包或插件包不会自动安装本服务。
 
@@ -49,6 +49,28 @@ python3 "$service/manage.py" status
 ```
 
 正常输出包括 `enabled`、`active` 和 `Ready`。自启的时间点是**登录图形桌面后**，服务不会更改系统的自动登录设置。浏览器文件工具的工作范围为安装目录内的 `workspace/`。需要导入文件时，请先将允许使用的副本放到那里。
+
+## 可选的图书馆自启
+
+需要登录桌面后自动打开研究 Chrome 时，把下面的示例换成图书馆的公开 HTTPS 主页。不要使用登录回调、带参数的检索结果或包含账号信息的链接。设置只保存在安装目录下的私有 `library.json`。保存研究窗口中的工作后重启服务，重启会关闭该窗口。
+
+```bash
+python3 "$service/manage.py" configure-library --url https://library.example.edu/index
+systemctl --user restart undermind-review-chrome.service
+python3 "$service/manage.py" status
+python3 "$service/manage.py" locate-library
+```
+
+桌面登录后服务主动启动研究 Chrome。只有唯一标签是空白页时，服务才会在原页访问主页。已打开图书馆时按 HTTPS 来源匹配，优先使用已选中的馆藏页。只有登录跳转、其他网站或多个无法区分的页面时保留现场。不会打开额外标签，也不会请求接管日常 Chrome。首次在研究窗口完成学校登录，认证过期时再由本人处理。
+
+在已接入的客户端调用无参数工具 `locate_library_page`。取得 `located`、预期的 `origin` 和 `pageId` 后，在同一连接的该页确认馆藏身份并检索。重新登录、断开重连或服务重启后再次定位，不能把标签编号长期保存。定位成功只代表网址匹配。网络暂时不可用时，先检查研究窗口的实际页面，联网后再定位。找不到工具时先确认使用的是当前安装的 `connect`，再重连客户端。
+
+要恢复默认按需启动，保存工作后执行下面的命令。保留研究资料和客户端配置。
+
+```bash
+python3 "$service/manage.py" configure-library --clear
+systemctl --user restart undermind-review-chrome.service
+```
 
 ## 接入客户端
 
@@ -104,7 +126,7 @@ python3 "$service/manage.py" client-config --client generic
 
 ## 验证、暂停和卸载
 
-在两个客户端里调用 `list_pages`，用研究窗口新开的测试标签核对结果。仅能列出工具说明 MCP 传输已就绪，调用浏览器工具后才能验证 Chrome。服务离线时会停止连接，不会改用日常浏览器。
+启用图书馆自启后，在两个客户端里调用 `locate_library_page` 核对同一页面。默认模式可通过 `list_pages` 核对已有标签。仅能列出工具说明 MCP 传输已就绪，调用浏览器工具后才能验证 Chrome。服务离线时会停止连接，不会改用日常浏览器。
 
 - 找不到服务时，检查 `systemctl --user status undermind-review-chrome.service` 以及当前是否已登录图形桌面。
 - 只看到其他浏览器的标签时，核对客户端指向的 `connect` 路径，并检查是否同时启用了 `--autoConnect`。
@@ -117,7 +139,7 @@ systemctl --user disable --now undermind-review-chrome.service
 systemctl --user enable --now undermind-review-chrome.service
 ```
 
-卸载用 `python3 "$service/manage.py" uninstall`。保留 `profile/` 和 `workspace/`。安装时使用过 `--codex` 的，卸载器会尝试恢复由它改动的命令，发现冲突时停止。手动配置的客户端要分别撤销。更新时可卸载后在相同目录安装新包，重新选择是否切换 Codex。
+卸载用 `python3 "$service/manage.py" uninstall`。保留 `profile/`、`workspace/` 和已配置的 `library.json`，原目录重装会继续使用这些设置。安装时使用过 `--codex` 的，卸载器会尝试恢复由它改动的命令，发现冲突时停止。手动配置的客户端要分别撤销。更新时可卸载后在相同目录安装新包，重新选择是否切换 Codex。
 
 ## 维护者复验
 
@@ -127,8 +149,8 @@ systemctl --user enable --now undermind-review-chrome.service
 trial="$(mktemp -d)"
 python3 tools/chrome-service/manage.py install --root "$trial" --instance smoke
 python3 "$trial/manage.py" status
-python3 -BS tools/check_chrome_service.py --installed "$trial"
+python3 -BS tools/check_chrome_service.py --installed "$trial" --test-tab
 python3 "$trial/manage.py" uninstall
 ```
 
-测试会启动两个客户端，在独立浏览器中打开、验证并关闭一个临时标签。卸载后测试目录仍包含该实例的资料。请按本机需要处理，避免分享。项目代码采用 MIT 许可，依赖许可见 THIRD_PARTY_NOTICES.md。
+只有显式指定 `--test-tab`，在未配置图书馆的具名测试实例中才会新建并关闭一个临时标签。现用服务使用 `--installed "$service"`，默认仅验证两次连接，已配置图书馆时还会核对同一页面。卸载后测试目录仍包含该实例的资料。请按本机需要处理，避免分享。项目代码采用 MIT 许可，依赖许可见 THIRD_PARTY_NOTICES.md。
