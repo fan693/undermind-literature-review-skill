@@ -17,19 +17,30 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+          # Scan published refs and the actual branch tip before fetching GitHub's
+          # temporary PR merge, whose author is assigned by GitHub.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: ${{ matrix.python }}
+      - name: Check history of the submitted commits and published refs
+        if: matrix.python == '3.12'
+        run: python -BS tools/check_public_history.py
+      - name: Test the PR merge with the base branch
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
-      - name: Check history and the standalone desktop service
+      - name: Check the standalone desktop service
         if: matrix.python == '3.12'
         env:
           CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS: "1"
           CHROME_DEVTOOLS_MCP_NO_USAGE_STATISTICS: "1"
         run: |
-          python -BS tools/check_public_history.py
           export_dir="$(mktemp -d)"
           python -BS tools/build_chrome_service.py "$export_dir"
           (cd "$export_dir" && sha256sum -c *.sha256 && python -m zipfile -e *.zip .)
