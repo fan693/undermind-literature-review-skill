@@ -1,0 +1,108 @@
+# 多来源文献综述
+
+`undermind-literature-review` 把 Undermind、Google 学术和学科数据库的检索结果放进同一份台账。按同一标准筛选、核读和记录页码或图表位置，再生成带 IEEE 引文的可编辑中文 Word 稿。
+
+**V2.2.2 开源候选版** · [MIT 许可证](LICENSE) · [第三方声明](THIRD_PARTY_NOTICES.md) · [参与开发](CONTRIBUTING.md) · [安全与隐私](SECURITY.md)
+
+Copyright (c) 2026 fan693。项目独立维护，与 Undermind、Google 或其他检索服务没有官方隶属关系。MIT 许可涵盖本项目的原创代码、工作流、提示词、模板、文档和测试。外部服务访问权、论文、数据库内容与用户自己的研究资料由各自的权利人管理。
+
+## 第一次使用
+
+V2.2.2 支持 Linux 和 WSL。台账、状态、索引和安装包管理使用 Python 3.10 及以上版本的标准库。在线检索依赖宿主提供的连接和用户已有的访问权限。整理本地资料无需连接浏览器。
+
+从可信的源码根目录或已校验、解压的技能包根目录运行。脚本位置记录为绝对路径，之后可以切换到课题目录。
+
+```bash
+export UNDERMIND_REVIEW_SKILL="$(pwd -P)"
+cli="$UNDERMIND_REVIEW_SKILL/scripts/review.py"
+python3 -B "$cli" --version
+python3 -B "$cli" doctor
+```
+
+查看 `literature_root` 和 `writable`。默认文献库是 `~/bigdata/文献`，可先设置 `UNDERMIND_PDF_ROOT` 改用自己的目录。首次检查仅读取最近一级已存在目录的权限，`init` 才会创建新课题。在外接设备上使用时先检查挂载状态。
+
+**继续已有课题**时，指定原来存放 `state.json` 或 `review.json` 的目录。
+
+```bash
+python3 -B "$cli" status "/原课题/Research"
+```
+
+台账版本 1、计划版本 2 和原有引用键、课题 ID、论文路径都可沿用。仅有台账时可继续用原来的 `ledger.py`、索引和旧稿导出命令。读取状态无需迁移。[接续说明](references/v2.1.md)
+
+**新建课题**时，在技能目录以外选择文献库，然后执行下列命令。
+
+```bash
+python3 -B "$cli" init --question '多人交叉换位时，单机如何重现参考镜头的主体选择？'
+```
+
+在可以读取本目录 [SKILL.md](SKILL.md) 的助手中提出研究目标。例如
+
+> 帮我调研地面机器人怎样在多人移动时保持构图。联合检索 Undermind、Google 学术和 IEEE Xplore，先列出每个来源独有和重合的候选论文，再给出建议精读清单。
+
+[完整流程](references/workflow.md) · [检索与去重](references/search-recall.md) · [跨课题文献库](references/catalogue.md) · [PDF 归档](references/versions-and-gaps.md)
+
+## 准备文档导出环境
+
+需要校验稿件、生成 Word 和 Excel 时，安装 Node.js 22.12 以上的 22.x、npm、Python venv 和 Poppler。可选的成稿 PDF 还需 LibreOffice Writer 与合适的中文字体。Ubuntu 可用 `sudo apt install python3-venv poppler-utils libreoffice-writer fonts-noto-cjk` 安装文档工具。
+
+在保存了上面 `cli` 变量的同一终端准备环境。首次下载依赖需要网络，预检和导出在本地执行。
+
+```bash
+python3 -m venv "$HOME/.venvs/undermind-review"
+. "$HOME/.venvs/undermind-review/bin/activate"
+python -m pip install --require-hashes -r "$UNDERMIND_REVIEW_SKILL/requirements.txt"
+python -BS "$cli" dist runtime --apply
+python -B "$cli" doctor --require publish
+```
+
+以后再用时激活这个虚拟环境即可。`dist runtime` 把锁定的 marked 放在用户目录下，技能包和插件缓存可以共用。遇到依赖缺失、网络或更新问题，参阅[安装排查、升级与回退](references/v2.2.md)。
+
+默认 `publish` 生成供本人续做的完整本地归档，含工作区标识、台账和已登记的原文。对外提供成稿用 `publish --share`，按需加 `--pdf`。分享前检查成稿中的隐藏引文键和链接查询参数。两种模式都只在本地生成文件。[交付说明](references/publishing.md)
+
+## 可选的 Chrome 插件
+
+已有 `chrome-devtools` 连接时可直接使用 [SKILL.md](SKILL.md)。需要插件提供连接时，在桌面 Chrome 所在设备准备支持 `codex plugin` 的 Codex CLI、Node.js 和 npm。插件通过 npx 加载 [Chrome DevTools MCP 1.16.0](https://github.com/ChromeDevTools/chrome-devtools-mcp/releases/tag/chrome-devtools-mcp-v1.16.0)。使用前请确认网络和服务访问权限。
+
+**仅注册干净的插件包目录。** Codex 会把注册源复制到本机缓存，可能包含 Git 忽略的文件。请将开发目录、课题、凭据和虚拟环境留在注册目录外。源码目录没有可直接注册的市场入口。
+
+从[干净的 Git 提交构建](references/v2.2.md#从干净的独立-git-仓库构建)或取得可信的两份 ZIP 和校验表。将 `release` 换成这三份文件所在的绝对路径。下面用专用的新目录解压插件，无需预先安装技能。校验失败时停止，核实来源后重试。
+
+```bash
+release="/实际发布包目录"
+market="$HOME/.local/share/undermind-literature-review/plugin-2.2.2"
+plugin="$market/undermind-literature-review"
+(cd "$release" && sha256sum -c SHA256SUMS) &&
+  mkdir -p "$(dirname "$market")" &&
+  mkdir "$market" &&
+  python3 -m zipfile -e "$release/undermind-literature-review-2.2.2-plugin.zip" "$market" &&
+  python3 -BS "$plugin/scripts/review.py" dist verify "$plugin" --marketplace &&
+  codex plugin marketplace add "$plugin" &&
+  codex plugin add undermind-literature-review@literature-review
+```
+
+保留市场目录供宿主使用。市场名为 `literature-review`，已有旧版用户先看[升级说明](references/v2.2.md)。需要从插件导出文档时，在上方文档准备步骤中以 `plugin` 为技能根，确保运行脚本的终端使用已准备的 Python 环境。
+
+打开 Chrome 144 或更新版，在 `chrome://inspect/#remote-debugging` 启用调试，核对并确认连接请求。调试连接可以读取和操作多个标签，建议使用专门的研究资料目录，只打开相关页面。登录、验证码及订阅授权由本人处理。[Chrome 连接说明](https://developer.chrome.com/blog/chrome-devtools-mcp-debug-your-browser-session) · [操作与断线处理](references/operations.md#用-chrome-检索与核对全文)
+
+## 开发与回归
+
+完整测试使用 Python 3.12、上述文档工具和 Git。测试使用合成题录和临时文件。以下命令从源码根目录运行。
+
+```bash
+python3.12 -m venv .venv
+. .venv/bin/activate
+python -m pip install --require-hashes -r requirements-dev.txt
+python -m pip check
+python -BS scripts/review.py dist runtime --apply
+python -B scripts/review.py doctor --require tests
+python -B -m unittest discover -s scripts/tests -v
+python -B -m unittest discover -s tools/tests -v
+```
+
+CI 另外在 Python 3.10 运行台账、安装、索引和 Word 兼容测试。该环境只安装 `requirements.txt`。完整测试使用的 Pillow 13 需要 Python 3.11 及以上版本。[上游说明](https://pillow.readthedocs.io/en/stable/releasenotes/13.0.0.html)
+
+维护者可在构建后运行以下可选检查。它会在临时 HOME 和 CODEX_HOME 内使用本机 Codex CLI，确认源码样例不能直接注册，并逐文件比对插件缓存和原包。此检查不连接浏览器。
+
+```bash
+python3 -BS tools/check_plugin_install.py dist/undermind-literature-review-2.2.2-plugin.zip
+```

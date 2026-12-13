@@ -1,0 +1,30 @@
+# 第三方组件与服务
+
+本项目的原创代码和配套文档采用 MIT 许可。以下清单记录 V2.2.2 所用的第三方组件，便于核对安装来源和复用条件。每个组件保留原作者的版权及其自身许可。
+
+## 通过包管理器安装的依赖
+
+技能包和插件包提供依赖清单、锁文件及启动配置。Python 和 Node.js 库由用户在本地取得，两个 ZIP 均未打包这些库的实现代码、字体或可执行程序。
+
+| 组件及上游发行页 | 用途 | 上游声明的许可 |
+| --- | --- | --- |
+| [lxml 6.2.1](https://pypi.org/project/lxml/6.2.1/) | 文稿预检、解析 HTML 和 XML | BSD-3-Clause，另见发行包中的 LICENSES.txt |
+| [python-docx 1.2.0](https://pypi.org/project/python-docx/1.2.0/) | Word 文档读写 | MIT |
+| [typing-extensions 4.16.0](https://pypi.org/project/typing-extensions/4.16.0/) | 类型支持 | PSF-2.0 |
+| [openpyxl 3.1.5](https://pypi.org/project/openpyxl/3.1.5/) | Excel 文献矩阵 | MIT |
+| [et-xmlfile 2.0.0](https://pypi.org/project/et-xmlfile/2.0.0/) | 流式写入 XML | MIT，另见 LICENCE.python |
+| [reportlab 5.1.0](https://pypi.org/project/reportlab/5.1.0/) | 测试用 PDF | BSD，另含字体许可 |
+| [Pillow 13.0.0](https://pypi.org/project/pillow/13.0.0/) | 测试用图像 | MIT-CMU |
+| [charset-normalizer 3.5.3](https://pypi.org/project/charset-normalizer/3.5.3/) | 测试环境的编码支持 | MIT |
+| [marked 17.0.5](https://www.npmjs.com/package/marked/v/17.0.5) | Markdown 解析 | MIT |
+| [chrome-devtools-mcp 1.16.0](https://www.npmjs.com/package/chrome-devtools-mcp/v/1.16.0) | 可选浏览器插件，通过 npx 启动 | Apache-2.0，另见上游 THIRD_PARTY_NOTICES |
+
+具体版本和校验值见 `requirements*.txt` 与 `package-lock.json`。浏览器服务版本单独固定在插件的 `.mcp.json`。复用或重新分发第三方文件时，请查看所取得发行包的完整许可和附加声明。将来若将库、字体或二进制文件直接打包，需要同时更新此清单并随包提供所需的许可与归属信息。
+
+## 外部工具和内容
+
+运行环境可包括 Python、Git、Node.js、npm、Poppler、LibreOffice、系统字体、Codex 和 Chrome。各工具由用户在本机安装。CI 使用 GitHub Actions 的 checkout、setup-python 和 setup-node，具体版本由工作流文件记录。
+
+本项目由社区独立维护。Undermind、Google 学术、Chrome 及各数据库的名称用于说明兼容性和检索流程。商标及服务归各自权利人所有。本项目未获得这些服务的官方背书。
+
+论文、图表、检索结果、馆藏订阅、账号和研究者自己的材料不在本项目的 MIT 授权范围内。研究者须自行取得访问与分享权限。请勿将登录凭据、论文原件或受限的数据库导出文件提交到本仓库。

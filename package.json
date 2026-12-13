@@ -1,0 +1,8 @@
+{
+  "name": "undermind-literature-review",
+  "private": true,
+  "license": "MIT",
+  "description": "Local Markdown parser for the review CLI",
+  "engines": { "node": ">=22.12" },
+  "dependencies": { "marked": "17.0.5" }
+}

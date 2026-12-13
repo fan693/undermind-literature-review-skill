@@ -1,0 +1,11 @@
+{
+  "name": "undermind-literature-review",
+  "version": "2.2.2",
+  "description": "联合检索、跨课题复用文献证据、独立审读并交付可追溯的中文综述。",
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "Undermind 与 Google 学术联合综述",
+    "shortDescription": "使用 Chrome 检索文献、核读全文并撰写综述。"
+  }
+}
