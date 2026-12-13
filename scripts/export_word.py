@@ -169,7 +169,7 @@ def academic_layout(document, title):
         label.font.color.rgb = RGBColor.from_string("5A686C")
 
 
-def write_word(path, body, entries, keys, paths, *, profile="default"):
+def write_word(path, body, entries, keys, paths, *, profile="default", share=False):
     doc = Document()
     configure(doc)
     title = MARK.sub("", body.xpath("string(.//h1[1])")).strip()
@@ -249,14 +249,15 @@ def write_word(path, body, entries, keys, paths, *, profile="default"):
         p._p.append(xml("bookmarkEnd", id=n))
         p.add_run("\t")
         fill_paragraph(p, entry, paths)
-        p.add_run(reference_marker(key)).font.hidden = True
+        if not share:
+            p.add_run(reference_marker(key)).font.hidden = True
     doc.core_properties.title = title
     doc.core_properties.author = ""
     doc.core_properties.comments = ""
     doc.save(path)
 
 
-def export_document(doc, source_dir, destination, *, profile="default", strict_text=False, verify_only=False):
+def export_document(doc, source_dir, destination, *, profile="default", strict_text=False, verify_only=False, share=False):
     """Write or verify the same parsed manuscript used for matrix export."""
     dest = Path(destination).resolve()
     paths = (Path(source_dir).resolve(), dest.parent)
@@ -264,7 +265,7 @@ def export_document(doc, source_dir, destination, *, profile="default", strict_t
     matrix_keys, trace, cited_cells = set(doc.rows), doc.trace, doc.cited_cells
 
     def check(file):
-        validate_docx(file, keys, matrix_keys, expected_citations=trace,
+        validate_docx(file, keys, matrix_keys, expected_citations=trace, share=share,
                       expected_cells=cited_cells,
                       expected_paragraphs=None if strict_text else cited_body_paragraphs(body),
                       expected_text=source_text(body) if strict_text else None,
@@ -279,7 +280,7 @@ def export_document(doc, source_dir, destination, *, profile="default", strict_t
         raise ValueError("目标文件须使用 .docx 扩展名")
     with tempfile.TemporaryDirectory(dir=dest.parent, prefix=".review-word-") as work:
         staged = Path(work) / "review.docx"
-        write_word(staged, body, entries, keys, paths, profile=profile)
+        write_word(staged, body, entries, keys, paths, profile=profile, share=share)
         check(staged)
         os.replace(staged, dest)
 

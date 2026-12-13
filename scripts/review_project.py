@@ -97,7 +97,17 @@ def init(args):
                 minimum = 0 if args.selection == "fixed" else 40
             plan["formal_review"] = {"template": args.template or "standard", "min_references": minimum}
         plan.update(identity)
+        template = None
+        if plan.get("formal_review", {}).get("template") == "standard":
+            from review_quality import scaffold
+            template = scaffold()
         write_state(path, plan)
+        if template:
+            try:
+                with (project / "draft.md").open("x", encoding="utf-8") as output:
+                    output.write(template)
+            except FileExistsError:
+                pass  # A previous manuscript or symlink is never replaced.
     return {"project": str(project), "plan": str(path), "next": "补充范围、纳排标准和各子问题的检索式"}
 
 
@@ -153,6 +163,7 @@ def status(project):
         except (OSError, ValueError) as exc:
             info["audit"] = "invalid"
             tasks.append(f"复核审读记录和输入文件，{exc}")
+    info["publishable"] = None  # Status never substitutes for a full manuscript check.
     info["full_check_performed"] = False
     info["pending"] = tasks
     return info

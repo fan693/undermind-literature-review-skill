@@ -128,6 +128,17 @@ def main(argv=None):
     diagnostics = commands.add_parser("doctor")
     diagnostics.add_argument("--compare", type=Path)
     diagnostics.add_argument("--require", choices=REQUIREMENTS)
+    interim = commands.add_parser("interim", help="保留核验缺口并导出带标识的本地阶段稿")
+    interim.add_argument("project", type=Path)
+    interim.add_argument("output", type=Path)
+    style = commands.add_parser("typeset", help="用本地 CSL 和可选 Word 样式另排已审稿件")
+    style.add_argument("project", type=Path)
+    style.add_argument("output", type=Path)
+    style.add_argument("--csl", type=Path, required=True)
+    style.add_argument("--reference-doc", type=Path)
+    if (SKILL / "scripts" / "discovery.py").is_file():
+        from discovery import add_command
+        add_command(commands)
     start = commands.add_parser("init")
     start.add_argument("project", type=Path, nargs="?")
     start.add_argument("--question", required=True)
@@ -160,6 +171,15 @@ def main(argv=None):
         args = parser.parse_args(argv)
         if args.command == "doctor":
             result = doctor(args.compare, args.require)
+        elif args.command == "interim":
+            from bibliography import interim
+            result = interim(args)
+        elif args.command == "typeset":
+            from bibliography import typeset
+            result = typeset(args)
+        elif args.command == "discover":
+            from discovery import discover
+            result = discover(args)
         elif args.command == "init":
             result = init(args)
         elif args.command == "status":
@@ -173,6 +193,8 @@ def main(argv=None):
         else:
             result = deliver(args)
         print(json.dumps(result, ensure_ascii=False, indent=2))
+        if args.command == "discover" and result["outcome"] == "incomplete":
+            return 2
         if args.command == "doctor" and result.get("missing"):
             return 1
     except (ValueError, OSError, ImportError, sqlite3.Error) as exc:

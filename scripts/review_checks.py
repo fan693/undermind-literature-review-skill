@@ -19,6 +19,12 @@ FILES = ("review.json", "state.json", "matrix.md", "references.json", "synthesis
          "experiments.json", "draft.md", "search_results.json")
 
 
+def formal_check(*args, **kwargs):
+    # Let old minimal distributions verify their own manifests without optional modules.
+    from review_quality import formal_check as assess
+    return assess(*args, **kwargs)
+
+
 def questions_for(plan):
     mapping(plan, "review.json")
     if plan.get("schema_version") != 2 or plan.get("purpose") not in PURPOSES or plan.get("selection") not in SELECTIONS:
@@ -26,9 +32,14 @@ def questions_for(plan):
     for key in ("id", "question", "scope", "inclusion", "exclusion"):
         nonempty_text(plan.get(key), f"review.{key}")
     if "formal_review" in plan:
+        from review_quality import SECTIONS
         spec = mapping(plan["formal_review"], "formal_review")
         if plan["purpose"] != "review" or spec.get("template") not in ("standard", "custom"):
             raise ValueError("formal_review 仅适用于独立综述，template 须为 standard 或 custom")
+        mapping(spec.get("distinct_works", {}), "distinct_works")
+        roles = mapping(spec.get("section_roles", {}), "section_roles")
+        if any(v not in (*SECTIONS, "theme") for v in roles.values()):
+            raise ValueError("section_roles 的用途无效")
         minimum = spec.get("min_references")
         if type(minimum) is not int or minimum < 0:
             raise ValueError("formal_review.min_references 须为非负整数")
@@ -110,41 +121,6 @@ def fingerprint(project):
     return digest.hexdigest()
 
 
-def formal_check(spec, parsed, representative):
-    """Check rendered structure and cited identities. Editorial judgments stay in the audit."""
-    unique = len({representative[key] for key in parsed.keys})
-    minimum = spec["min_references"]
-    blockers = []
-    if unique < minimum:
-        blockers.append(f"去重后实引 {unique} 篇，至少需要 {minimum} 篇")
-    if spec["template"] == "standard":
-        blocks = [(node.tag, node.text_content().strip()) for node in parsed.body if isinstance(node.tag, str)]
-        if not any(tag == "h1" and text for tag, text in blocks):
-            blockers.append("文章题名")
-        sections = [(i, text) for i, (tag, text) in enumerate(blocks) if tag in ("h2", "h3", "h4")]
-        start = sections[0][0] if sections else len(blocks)
-        front = [text for tag, text in blocks[:start] if tag == "p"]
-        for label, pattern in (("中文摘要", r"摘\s*要"), ("中文关键词", r"关\s*键\s*[词字]"),
-                               ("英文摘要", r"abstract\b"), ("英文关键词", r"key\s*words?\b")):
-            if not any(re.match(pattern + r"[\s:：]*\w", line, re.I) for line in front):
-                blockers.append(label)
-        # Check only broad section functions. Exact topics, numbering and order are up to the author.
-        titles = []
-        for i, title in sections:
-            for tag, text in blocks[i+1:]:
-                if tag in ("h1", "h2", "h3", "h4") and tag <= blocks[i][0]:
-                    break
-                if tag == "p" and text:
-                    titles.append(title)
-                    break
-        for label, pattern in (("来源与方法", "来源|检索|选文|筛选|方法|资料范围|文献范围"),
-                               ("讨论与评述", "讨论|评述|评析|局限|限制|展望|反思"),
-                               ("结论", "结论|结语|小结与展望|总结")):
-            if not any(re.search(pattern, title) for title in titles):
-                blockers.append(label)
-    return {**spec, "unique_cited": unique, "blockers": blockers}
-
-
 def audit_status(project, digest, used, plan=None):
     path = project / "review-audit.json"
     if not path.exists():
@@ -212,7 +188,8 @@ def check(project):
                 if not any(contains(cell, value) for cell in rows[key].values()):
                     raise ValueError(f"{key} 矩阵找不到 {cid} 的数值 {value}")
     counts_to_review = []
-    for match in re.finditer(r"(?:纳入|选取|选用|引用|共计|共)\s*([0-9]+)\s*篇(?:代表性)?(?:研究|论文|文献)", draft):
+    for match in re.finditer(r"(?:纳入|选取|选用|引用|共计|共)\s*([0-9]+)\s*篇(?:代表性)?(?:研究|论文|文献)",
+                             manuscript if "formal_review" in plan else draft):
         expected = len(keys) if match.group().startswith("引用") else len({representative[k] for k in included})
         if int(match[1]) != expected:
             counts_to_review.append(match.group())
@@ -226,5 +203,17 @@ def check(project):
               "counts_to_review": counts_to_review,
               "needs_source_review": external, "relations": len(data.get("relations", []))}
     if "formal_review" in plan:
-        result["formal_review"] = formal_check(plan["formal_review"], parsed, representative)
+        report = formal_check(plan["formal_review"], parsed, representative, state["papers"])
+        result["formal_review"] = report
+        for qid in result["unanswered"]:
+            if not questions[qid].get("evidence_gap"):
+                report["blockers"].append(f"{qid} 尚无论断或证据缺口说明")
+            else:
+                nonempty_text(questions[qid]["evidence_gap"], "evidence_gap")
+        for phrase in counts_to_review:
+            if phrase.startswith(("纳入", "引用")):
+                report["blockers"].append(f"数量与台账不符 {phrase}")
+        if not data.get("relations") and report["unique_cited"] > 1:
+            report["warnings"].append("需复核跨文献比较与证据局限")
+    result["publishable"] = result["audit"] == "pass" and not result.get("formal_review", {}).get("blockers")
     return result, manuscript

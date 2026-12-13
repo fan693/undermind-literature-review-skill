@@ -11,15 +11,18 @@ from pathlib import Path
 import re
 import time
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote, urlencode
+from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 import xml.etree.ElementTree as ET
 
-from paper_identity import doi_id, valid_doi
+from paper_identity import doi_id, valid_doi, sensitive_url
 
 PROVIDERS = {"openalex": "OpenAlex", "semantic-scholar": "Semantic Scholar",
              "crossref": "Crossref", "arxiv": "arXiv"}
 S2_FIELDS = "title,authors,externalIds,year,venue,citationCount,abstract"
+DEFAULT_PROVIDERS = tuple(PROVIDERS)
+PROVIDERS["scholar-api"] = "Google Scholar (SerpApi)"
+SCHOLAR_ENV = "UNDERMIND_SCHOLAR_SERPAPI_KEY"
 MAX_RESPONSE = 8 * 1024 * 1024
 ATOM = "{http://www.w3.org/2005/Atom}"
 OPENSEARCH = "{http://a9.com/-/spec/opensearch/1.1/}"
@@ -48,9 +51,15 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 def request_for(q):
-    headers = {"User-Agent": "literature-review-skill/2.3 (interactive metadata lookup)",
+    headers = {"User-Agent": "literature-review-skill/2.5 (interactive metadata lookup)",
                "Accept": "application/json"}
-    if q.source == "openalex":
+    if q.source == "scholar-api":
+        if not os.getenv(SCHOLAR_ENV):
+            raise Unavailable("未启用可选 Google 学术接口")
+        endpoint = "https://serpapi.com/search.json"
+        params = {"engine": "google_scholar", "q": q.text, "start": q.offset, "num": q.limit,
+                  "api_key": os.environ[SCHOLAR_ENV]}
+    elif q.source == "openalex":
         endpoint = "https://api.openalex.org/works"
         params = {"search": q.text, "page": q.page, "per_page": q.limit,
                   "select": "id,doi,title,publication_year,authorships,primary_location,cited_by_count"}
@@ -230,6 +239,17 @@ def arxiv(data, q):
     return hits, total
 
 
+def scholar_result(item):
+    # Never keep the connector's signed citation links, API tokens or search URL.
+    url = item["link"]
+    parts = urlsplit(url)
+    if (parts.scheme != "https" or not parts.hostname or parts.username is not None
+            or parts.hostname.endswith("serpapi.com") or sensitive_url(url)):
+        raise ValueError("不可用的来源链接")
+    doi = parts.path.lstrip("/") if parts.hostname in ("doi.org", "dx.doi.org") else None
+    return row(item["title"], doi=doi, url=url)
+
+
 def parse(q, data):
     """Fail the whole page on malformed data. Do not turn a service error into zero hits."""
     try:
@@ -245,6 +265,10 @@ def parse(q, data):
                 if meta["page"] != q.page or meta["per_page"] != q.limit:
                     raise ValueError("页码不匹配")
                 total, items, convert = meta["count"], doc["results"], openalex
+            elif q.source == "scholar-api":
+                if doc["search_metadata"]["status"] != "Success":
+                    raise ValueError("检索尚未完成")
+                items, convert = doc["organic_results"], scholar_result
             elif q.source == "crossref":
                 if doc["status"] != "ok":
                     raise ValueError("来源返回错误")

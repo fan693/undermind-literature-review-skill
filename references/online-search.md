@@ -44,9 +44,11 @@ python3 -BS "$cli" search state.json status
 - 先查看各来源的 `note`。待服务恢复后，仅对受限来源换用新批次，如 `--providers openalex --run-id retry-2`。旧受限事件保留，汇总中可能仍为 `partial`，复查最新事件。默认批次为 `initial`。同一批次不要中途改动页大小。
 - 题录只说明候选来源。不能由接口返回、被引数或摘要推断已经读过全文。原有台账、全文版本及筛选决定保留。
 
-## Google 学术浏览器查漏
+## 可选 Google 学术接入
 
-`scholar` 输出可直接打开的查询链接，状态为 `pending`。页码对应每页 10 条的默认偏移，请以浏览器实际显示为准。按 [Google 学术使用说明](https://scholar.google.com/intl/en/scholar/help.html) 和[自动访问规则](https://scholar.google.com/robots.txt)，由本人在浏览器检索、查看“被引用”和“相关文章”。不自动抓取结果页，不占用馆藏标签。核对题录后，在“引用”中选择 RefMan，保存 UTF-8 RIS 文件。只提供链接时不记已查。
+按[自动检索流程](automation.md)执行。已明确启用第三方 [SerpApi Google Scholar 接口](https://serpapi.com/google-scholar-api)的环境可在宿主安全设置中提供 `UNDERMIND_SCHOLAR_SERPAPI_KEY`。配置该专用变量表示允许 `discover` 将检索式和分页发给此服务并消耗接口额度。每页最多 20 条，默认不启用。单独调用使用 `search - fetch --providers scholar-api --query "…"`。记录真实渠道，不把片段当原文或摘要。禁止在命令行、台账、日志或仓库保存密钥。
+
+无接口时由助手继续其他数据库、引文网络和可核实的学术来源，标明 Google 学术未覆盖，不要求读者自行导出。保留 `scholar` 作为已有 RefMan 文件的兼容入口。仅生成链接的状态为 pending，不自动抓取结果页，也不占用馆藏标签。
 
 ```bash
 python3 -BS "$cli" search state.json scholar --query '"robot cinematography"' --page 1
@@ -55,4 +57,4 @@ python3 -BS "$cli" search state.json scholar --query '"robot cinematography"' --
 
 实际检索日期默认为今天，补录旧结果传 `--date YYYY-MM-DD`。一次最多读入同一页的 20 条已核对记录。仅导入单篇时可填已核对的实际 `--rank`，没有排名时留空。缺少 DOI 和稳定落地页时，用 `--doi` 或 `--url` 补齐单篇，避免把临时下载链接或带参数的会话地址写入台账。BibTeX 或其他格式按[手工题录流程](search-recall.md)处理。
 
-若本人已确认页面零命中，可将导入参数替换为 `--no-hits`。登录、验证码、限流或没有查看结果时，用 `--unavailable "原因及继续位置"`。只记录有证据的查看范围。精确的引文追溯另按原流程登记种子和来源。
+有确切记录证明该页零命中时，可将导入参数替换为 `--no-hits`。登录、验证码、限流或没有查看结果时，用 `--unavailable "原因及继续位置"`。只记录有证据的查看范围。精确的引文追溯另按原流程登记种子和来源。

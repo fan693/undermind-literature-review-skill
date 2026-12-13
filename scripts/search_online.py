@@ -8,7 +8,7 @@ from pathlib import Path
 from ledger import locked_state, nonempty_text, read_state
 from paper_identity import doi_id, valid_doi
 import scholar
-from search_sources import PROVIDERS, Query, Unavailable, download, parse
+from search_sources import DEFAULT_PROVIDERS, PROVIDERS, Query, Unavailable, download, parse
 
 
 def add_commands(commands):
@@ -25,9 +25,9 @@ def add_commands(commands):
     google = commands.add_parser("scholar", help="生成 Google 学术链接或导入本页 RefMan 题录")
     google.add_argument("--query", required=True)
     evidence = google.add_mutually_exclusive_group()
-    evidence.add_argument("--ris", type=Path, help="手工导出的 UTF-8 RefMan 文件")
+    evidence.add_argument("--ris", type=Path, help="已有的 UTF-8 RefMan 文件")
     evidence.add_argument("--unavailable", help="如需记录受限，提供原因和续查位置")
-    evidence.add_argument("--no-hits", action="store_true", help="已亲自核对本次查询零命中")
+    evidence.add_argument("--no-hits", action="store_true", help="有可核验记录证明本次查询零命中")
     google.add_argument("--date", type=date.fromisoformat, help="实际查看日期，默认今天")
     google.add_argument("--rank", type=int, help="单篇的实际来源排名")
     extra = google.add_mutually_exclusive_group()
@@ -47,7 +47,9 @@ def event_id(*parts):
 def queries(args, state):
     if not 1 <= args.limit <= 50:
         raise ValueError("--limit 应在 1 到 50 之间")
-    sources = args.providers or list(PROVIDERS)
+    sources = args.providers or list(DEFAULT_PROVIDERS)
+    if "scholar-api" in sources and args.limit > 20:
+        raise ValueError("Google 学术接口每页上限为 20")
     if args.s2_order == "citations" and (args.query is None or "semantic-scholar" not in sources):
         raise ValueError("被引排序只适用于 Semantic Scholar 关键词查询")
     if args.query is not None:
@@ -119,7 +121,7 @@ def scholar_page(args):
     hits, outcome = [], "completed"
     if args.ris:
         hits = scholar.parse_ris(args.ris, args.doi, args.url, args.rank)
-        detail = "用户提供 RefMan，仅计已核对题录"
+        detail = "导入已有 RefMan，仅计已核对题录"
     elif args.unavailable is not None:
         outcome = "unavailable"
         detail = nonempty_text(args.unavailable, "unavailable")

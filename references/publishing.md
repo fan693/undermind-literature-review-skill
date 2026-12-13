@@ -14,9 +14,15 @@ python3 "$UNDERMIND_REVIEW_SKILL/scripts/review.py" publish ./Research ./综述�
 python3 "$UNDERMIND_REVIEW_SKILL/scripts/review.py" publish ./Research ./分享稿 --share
 ```
 
-分享目录和 ZIP 仅含 Word 与可选的成稿 PDF。分享时会检查 Word 外部链接，遇到文件路径、非 HTTP(S) 或带用户信息的链接会停止。正文、书目、隐藏引用键和网页地址会保留，仍需人工检查是否适合公开。分享稿不能用于还原工作目录。
+分享目录和 ZIP 仅含 Word 与可选 PDF。分享稿省去内部隐藏引用键，拒绝本机路径、带凭据或常见临时签名的链接。需先替换为稳定出处并重新审读。助手复核最终文档属性、正文、外部链接及分享范围。此命令只生成本地成稿。
 
 独立综述在环境支持时一并生成 PDF，在命令末尾加 `--pdf`。Excel 需要 `openpyxl`，打包论文需要 Poppler 的 `pdfinfo`，成稿 PDF 另需 LibreOffice。若环境限制桌面进程通信，程序会尝试用同一套 LibreOffice 自带的渲染库转换。PDF 页数须可读取。带 `--pdf` 的发布若转换失败，排查安装与输出目录后重试。
+
+## 学习材料和其他格式
+
+- 本地独立综述按实引顺序写出 `references.ris`、`references.bib` 和 `Research/review-report.md`。书目使用台账和相符事件的结构化信息，缺失字段留空并核实。助手按需在课题内另写 `learning.md`、`manual.md`、`exercises.md`，本地交付自动分到 `03_补充学习材料`，不会进入分享包。它们不参与学术稿审读指纹。改稿后单独复核文献编号。
+- 暂未达到定稿条件时，完成基本证据检查后可用 `review.py interim "$project" "本地阶段稿.md"` 输出明确标识的阅读稿，不能作为正式发表稿。
+- 默认按原有 IEEE 编号生成 Word。另排学校格式、APA 或 GB/T 7714 时可在可信环境安装 [Pandoc](https://pandoc.org/MANUAL.html#citations)，使用 `review.py typeset "$project" "另排版.docx" --csl "/样式目录/apa.csl"`。CSL 文件由助手按指定版本取得，如 [APA](https://github.com/citation-style-language/styles/blob/master/apa.csl) 或 [GB/T 7714—2015 顺序编码](https://github.com/citation-style-language/styles/blob/master/china-national-standard-gb-t-7714-2015-numeric.csl)。可选 `--reference-doc` 传入可信的本地 Word 样式文档。原作者名按字面传入，不猜测姓与名。逐条复核姓名次序、刊名、出版类型与卷期页。此选项不自动执行校方模板中的宏或填写作者信息，另排版单独保存，不进入分享包。
 
 ## 检查交付
 

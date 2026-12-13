@@ -22,6 +22,8 @@ python3 "$scripts/review.py" init --question "$question" --workspace "$workspace
 
 新独立综述会写入 `formal_review`。默认 `min_references` 为 40，固定清单为 0（不额外设限，仍须有引文）。按用户明确要求用 `--min-references N` 指定。默认 `template` 为 `standard`。学校或期刊要求不同语种、标题或结构时用 `--template custom`，由审读者逐项对照模板，保留篇数和审读检查。此选项不安装 Word 模板。既有项目沿用原计划，旧稿不强加新字段。若明确要按新标准改写旧独立综述，保留原稿，在计划中增加 `"formal_review":{"template":"standard","min_references":40}` 后重新核稿。
 
+建项时 `standard` 将[模板](formal-review.md)写入新工作稿，保留已有文件。助手使用[自动检索流程](automation.md)执行计划。若标准稿使用特殊标题，可在 `formal_review.section_roles` 用去编号后的精确标题映射 `intro`、`method`、`theme`、`discussion`、`conclusion`。英文题名单独成段。没有足够证据的子问题在对应问题对象写明 `evidence_gap`，并在稿件交代影响。
+
 ## 计划、检索与筛选
 
 由助手补齐 `review.json`。保留生成的课题 ID，明确 `scope` 的对象、文献范围和时间。把纳入理由与排除理由写入 `inclusion`、`exclusion`。对每个可以独立核查的子问题，写明 `id`、`text` 和 `queries`。检索计划与实际查询记录分别保存。示意如下。
@@ -75,7 +77,7 @@ python3 "$scripts/review.py" init --question "$question" --workspace "$workspace
 python3 "$scripts/review.py" check "$project"
 ```
 
-有 `formal_review` 时检查 `unique_cited` 和 `blockers`。仅计算正文及表格实际出现且按台账身份合并的文献。标准结构检查一级题名、正文前双语摘要和关键词段，以及带正文的来源与方法、评述或讨论、结语或结论等标题。英文题名、主题综合的质量、方法选择、数字与分册仍需逐项审读。篇数或结构未达标时 `publish` 会停止，即使已有通过记录。
+有 `formal_review` 时查看 `unique_cited`、`blockers` 和 `warnings`。按正文和表格实引核算，检查同题文献、台账与书目、篇数、双语题名与摘要、章节和模板残留。对同题异作核实独立 DOI 和版本信息，改用对应的真实题名与版本，不能靠换键补数。确有同名独立成果缺 DOI 时，每条须保留不同稳定 HTTPS 来源，并按原键在 `formal_review.distinct_works` 分别记录实证理由。明确的数量冲突、未回应子问题须先处理。`audit` 表示审读记录，`check` 的 `publishable` 表示程序的定稿判定。`status` 不执行完整核验。导出前仍要回原文核对人名缩写、译名、出版版本、比较和推断。
 
 核对 `coverage` 和 `unanswered`。有空缺时先补查或如实说明该问题证据不足。检查 `counts_to_review` 中的统计口径和 `needs_source_review` 返回的原文位置。页内匹配仅说明摘录能在该页找到，复核时还要检查它对应哪一行、哪个基线和哪个测量对象。
 

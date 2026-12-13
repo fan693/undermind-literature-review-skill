@@ -98,7 +98,7 @@ def check_text(expected, actual):
 
 def validate_docx(path, expected_keys, matrix_keys, *, expected_citations=None,
                   expected_entries=None, expected_reference_links=None, expected_cells=None,
-                  expected_paragraphs=None, expected_text=None):
+                  expected_paragraphs=None, expected_text=None, share=False):
     """Return None on success; raise ValueError on a citation or DOCX error.
 
     expected_keys is the source's bibliography order. expected_citations, when
@@ -195,7 +195,9 @@ def validate_docx(path, expected_keys, matrix_keys, *, expected_citations=None,
             urls = [targets.get(link.get(R + "id")) for link in paragraph.iter(W + "hyperlink")]
             if urls != list(expected_reference_links[i]):
                 raise ValueError(f"文后 [{numbered_entries}] 的链接目标与源书目不符")
-        if hidden.strip() not in (reference_marker(key), f"Undermind: {key}"):
+        if share and hidden.strip():
+            raise ValueError("分享稿含隐藏的书目信息")
+        if not share and hidden.strip() not in (reference_marker(key), f"Undermind: {key}"):
             raise ValueError(f"文后 [{numbered_entries}] 的隐藏引用键与源稿 {key!r} 不符")
         if len(bookmarks) != 1 or bookmarks[0].get(W + "name") != f"ref_{numbered_entries}":
             raise ValueError(f"文后 [{numbered_entries}] 缺少对应的唯一书签")

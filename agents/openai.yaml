@@ -1,4 +1,4 @@
 interface:
   display_name: "联合文献检索与学术综述"
   short_description: "多库查论文、核对 DOI、追溯引文，合并题录并交付可复核的中文综述与证据矩阵"
-  default_prompt: "用 $undermind-literature-review 按研究问题组织检索和文献比较，核对原文证据，完成含中英文摘要、方法、主题评述与结论的正式学术综述，独立审读后交付。"
+  default_prompt: "用 $undermind-literature-review 自动检索、补查、核读，并按研究问题组织文献比较，核对原文证据，完成含中英文摘要、方法、主题评述与结论的正式学术综述，独立审读后交付。"

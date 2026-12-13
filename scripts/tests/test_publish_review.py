@@ -70,6 +70,8 @@ class Delivery(unittest.TestCase):
 
     def test_formal_publication_keeps_markdown_and_word_in_sync(self):
         plan = json.loads((self.source / "review.json").read_text(encoding="utf-8"))
+        self.state["papers"]["Li20"].update(title="Example", year=2020, authors=["A. Li"])
+        self.write("state.json", self.state)
         plan.update(purpose="review", formal_review=dict(template="standard", min_references=1))
         self.write("review.json", plan)
         source = dict(cite_key="Li20", version_id="legacy", basis="fulltext", role="support",

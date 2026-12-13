@@ -38,11 +38,13 @@ MODULES = {
 }
 REQUIRED = CORE | {f"scripts/{name}.py" for name in MODULES} | {"references/workflow.md"}
 ONLINE = {"scripts/search_sources.py", "scripts/search_online.py", "scripts/scholar.py"}
+V25 = {"scripts/discovery.py", "scripts/review_quality.py", "scripts/bibliography.py",
+       "references/formal-review.md", "references/automation.md"}
 MAX_BYTES = 16 * 1024 * 1024
 
 
 def allowed(path):
-    return path in REQUIRED | ONLINE | PLUGIN_FILES or bool(re.fullmatch(
+    return path in REQUIRED | ONLINE | V25 | PLUGIN_FILES or bool(re.fullmatch(
         r"(?:references/[\w.-]+\.md|scripts/tests/test_[\w-]+\.py)", path))
 
 
@@ -118,6 +120,8 @@ def verify(files):
         for required in PROJECT_DOCS.values():
             if not payload.get(required, b"").strip():
                 raise ValueError(f"分发包缺少项目说明文件或文件为空 {required}")
+    if tuple(map(int, meta["version"].split("."))) >= (2, 5, 0) and not V25 <= names:
+        raise ValueError("V2.5 检索、模板或书目模块缺失")
     modern = tuple(map(int, meta["version"].split("."))) >= (2, 3, 0)
     if (modern and not ONLINE <= names) or (not modern and names & ONLINE):
         raise ValueError("在线检索模块与分发版本不一致")

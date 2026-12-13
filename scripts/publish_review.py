@@ -3,6 +3,7 @@
 import html
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import tempfile
@@ -18,7 +19,7 @@ from export_pdf import render_pdf, render_with_kit
 from export_workbook import NO_COMPARISONS, add_sheet, screening_rows, workbook
 from manuscript import parse_manuscript
 from ledger import included_status, read_state
-from paper_identity import paper_identities, source_link
+from paper_identity import paper_identities, sensitive_url, source_link
 from paper_versions import inventory, local_file
 from pdf_archive import archive_pdf, directory_lock
 from synthesis import compile_draft, validate_sources
@@ -127,7 +128,7 @@ def build(project, output, draft, pdf, warnings, *, share=False):
         workbook(output / BOOK, papers, doc.rows, comparisons, read("search_results.json", []))
     purpose = read("review.json", {}).get("purpose")
     profile = "academic" if purpose in ("chapter", "review") else "default"
-    export_document(doc, research, output / WORD, profile=profile, strict_text=True)
+    export_document(doc, research, output / WORD, profile=profile, strict_text=True, share=share)
     if share:
         check_share_links(output / WORD)
     if pdf:
@@ -141,6 +142,19 @@ def build(project, output, draft, pdf, warnings, *, share=False):
     if purpose == "review":
         (output / MARKDOWN).write_text(render(source_text, references, include_keys=False), encoding="utf-8")
         links.append(f"[综述 Markdown 成稿]({MARKDOWN})")
+        from bibliography import export_library
+        export_library(output, doc.keys, state, warnings)
+        links.extend(["[RIS](references.ris)", "[BibTeX](references.bib)"])
+        # Optional companions are written for this audience by the assistant. Never include them in --share.
+        for name, title in (("learning.md", "学习导读"), ("manual.md", "实践手册"), ("exercises.md", "练习与自测")):
+            item = project / name
+            if item.is_symlink():
+                raise ValueError(f"补充材料须为课题内的实际文件 {name}")
+            if item.is_file():
+                companion = output / "03_补充学习材料"
+                companion.mkdir(exist_ok=True)
+                shutil.copyfile(item, companion / name)
+                links.append(f"[{title}]({companion.name}/{name})")
     if pdf:
         links.append(f"[综述 PDF]({Path(WORD).with_suffix('.pdf').name})")
     lines = ["# 文献综述与研究材料", "", "完整本地归档含工作区和研究记录。对外提供成稿请用 --share。",
@@ -153,6 +167,14 @@ def build(project, output, draft, pdf, warnings, *, share=False):
         lines.extend(["", count_text(comparisons["counts"])])
     for warning in warnings:
         lines.extend(["", label(warning)])
+    if purpose == "review":
+        assessment = read("review-audit.json", {}).get("assessment", {})
+        report = ["# 定稿复核记录", "", f"书目 {len(doc.keys)} 条，已核读全文 {coverage['numerator']} 篇。", ""]
+        for field, title in (("methods", "来源与方法"), ("synthesis", "综合"), ("evidence", "证据"),
+                             ("gap", "局限与空白"), ("presentation", "成文")):
+            if assessment.get(field):
+                report.extend(["## " + title, "", label(str(assessment[field])), ""])
+        (research / "review-report.md").write_text("\n".join(report), encoding="utf-8")
     (output / "README.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     return count
 
@@ -161,13 +183,24 @@ def check_share_links(document):
     """Prevent local paths and non-web targets in the final Word file."""
     with ZipFile(document) as docx:
         for name in docx.namelist():
+            if name.startswith("word/") and name.endswith(".xml"):
+                root = ElementTree.fromstring(docx.read(name))
+                if root.find(".//{http://schemas.openxmlformats.org/wordprocessingml/2006/main}vanish") is not None:
+                    raise ValueError("分享稿含隐藏信息或本地路径，请重新导出分享版")
+                text = "".join(root.itertext())
+                if re.search(r"(?:file://|/home/|/Users/|[a-zA-Z]:\\Users\\)", text, re.I):
+                    raise ValueError("分享稿含本机路径")
+                for uri in re.findall(r"https?://[^\s<>，。]+", text):
+                    if sensitive_url(uri) or urlsplit(uri).username is not None:
+                        raise ValueError("分享稿含临时凭据，请改用稳定链接")
             if not name.endswith(".rels"):
                 continue
             for rel in ElementTree.fromstring(docx.read(name)):
                 if rel.get("TargetMode") != "External":
                     continue
                 target = urlsplit(rel.get("Target", ""))
-                if target.scheme not in ("https", "http") or not target.hostname or target.username is not None:
+                if (target.scheme not in ("https", "http") or not target.hostname
+                        or target.username is not None or sensitive_url(rel.get("Target", ""))):
                     raise ValueError("分享成稿含本地路径或非公开链接，请改用稳定的公开网址后重新审读")
 
 

@@ -64,3 +64,16 @@ def paper_identities(papers):
         if {"include", "exclude"} <= decisions:
             pending.append({"doi": doi, "keys": keys, "issue": "conflicting_screening"})
     return representative, {"aliases": aliases, "needs_review": pending}
+
+
+def sensitive_url(url):
+    """Protect temporary download tokens without removing ordinary article identifiers."""
+    from urllib.parse import parse_qsl, unquote
+    parts = urlsplit(url)
+    for field in (parts.query, parts.fragment, parts.fragment.partition("?")[2]):
+        for name, _ in parse_qsl(field, keep_blank_values=True):
+            normalized = unquote(name).casefold().replace("-", "_").strip()
+            if re.search(r"(?:^|_)(token|signature|sig|auth|authorization|password|session|sessionid|ticket|"
+                         r"credential|secret|api_key|apikey|key_pair_id|access_key|jwt|jsessionid|cookie)$", normalized):
+                return True
+    return bool(re.search(r";jsessionid=", unquote(parts.path), re.I))
