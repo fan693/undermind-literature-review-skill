@@ -61,6 +61,10 @@ def init(args):
     question = nonempty_text(args.question, "question").strip()
     if bool(args.workspace) != bool(args.source):
         raise ValueError("按平台项目建目录时同时提供 --workspace 和 --source")
+    if args.purpose != "review" and (args.min_references is not None or args.template):
+        raise ValueError("--min-references 和 --template 仅适用于独立综述")
+    if args.min_references is not None and args.min_references < 0:
+        raise ValueError("--min-references 须为非负整数")
     identity = {}
     if args.workspace:
         identity = {"workspace_id": str(uuid.UUID(args.workspace)), "source": nonempty_text(args.source, "source")}
@@ -87,6 +91,11 @@ def init(args):
         plan = {"schema_version": 2, "id": str(uuid.uuid4()), "question": question,
                 "purpose": args.purpose, "selection": args.selection, "scope": "",
                 "inclusion": "", "exclusion": "", "questions": [{"id": "Q1", "text": question, "queries": []}]}
+        if args.purpose == "review":
+            minimum = args.min_references
+            if minimum is None:
+                minimum = 0 if args.selection == "fixed" else 40
+            plan["formal_review"] = {"template": args.template or "standard", "min_references": minimum}
         plan.update(identity)
         write_state(path, plan)
     return {"project": str(project), "plan": str(path), "next": "补充范围、纳排标准和各子问题的检索式"}
@@ -101,6 +110,8 @@ def status(project):
     if "review.json" in info["files"]:
         try:
             candidate = load(project / "review.json")
+            if isinstance(candidate, dict) and candidate.get("formal_review") is not None:
+                info["formal_review"] = candidate["formal_review"]
             questions_for(candidate)
             plan = candidate
         except ValueError as exc:
@@ -134,7 +145,7 @@ def status(project):
         try:
             draft = project / "draft.md"
             used = set(MARKER.findall(draft.read_text(encoding="utf-8-sig"))) if draft.exists() else set()
-            info["audit"] = audit_status(project, fingerprint(project), used)
+            info["audit"] = audit_status(project, fingerprint(project), used, plan)
             if info["audit"] == "stale":
                 tasks.append("审后材料有变化，重新核对 check 结果")
             elif info["audit"] != "pass":

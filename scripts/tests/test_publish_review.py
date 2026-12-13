@@ -68,6 +68,71 @@ class Delivery(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         return json.loads(result.stdout)
 
+    def test_formal_publication_keeps_markdown_and_word_in_sync(self):
+        plan = json.loads((self.source / "review.json").read_text(encoding="utf-8"))
+        plan.update(purpose="review", formal_review=dict(template="standard", min_references=1))
+        self.write("review.json", plan)
+        source = dict(cite_key="Li20", version_id="legacy", basis="fulltext", role="support",
+                      locator="表 1", page=1, excerpt="Measurements: 2 mm", values=["2 mm"])
+        self.write("synthesis.json", {"claims": [dict(id="C1", question_id="Q1", text="误差为 2 mm",
+                                                     limits="室内", sources=[source])]})
+        draft = """# 测量误差
+
+**摘要**　条件不同，误差的解释也不同。
+
+**关键词**　测量
+
+**Measurement Error**
+
+**Abstract** Measurement conditions affect interpretation.
+
+**Keywords** Measurement
+
+## 1 问题的提出
+
+测量条件如何影响结果？
+
+## 2 文献来源与分析方法
+
+选择室内测量研究。
+
+## 3 测量条件
+
+{{claim:C1}}。
+
+## 4 研究评述与展望
+
+室外结果尚待核查。
+
+## 5 结语
+
+现有观察限于室内。
+"""
+        path = self.source / "draft.md"
+        path.write_text(draft.replace("**摘要**　条件不同，误差的解释也不同。", "**摘要**")
+                        .replace("现有观察限于室内。", ""), encoding="utf-8")
+        self.assertEqual(self.review("check", self.source)["formal_review"]["blockers"], ["中文摘要", "结论"])
+        path.write_text(draft, encoding="utf-8")
+        report = self.review("check", self.source)
+        self.assertEqual(report["formal_review"]["blockers"], [])
+        self.write("review-audit.json", dict(reviewer="test", decision="pass", checked_claims=["C1"],
+                                             digest=report["digest"], unresolved=[],
+                                             assessment=dict(synthesis="ok", evidence="ok", gap="ok",
+                                                             methods="室内选文", presentation="双语核验")))
+        result = self.review("publish", self.source, self.destination)
+        text = Path(result["markdown"]).read_text(encoding="utf-8")
+        self.assertIn("误差为 2 mm[1]。", text)
+        self.assertIn("## 参考文献\n\n[1] A. Li, Example, 2020.", text)
+        self.assertNotIn("Li20", text)
+        self.assertNotIn("{{", text)
+        with ZipFile(result["word"]) as docx:
+            self.assertIn(b"ReviewReference", docx.read("word/document.xml"))
+        self.assertEqual(self.review("check", self.destination / "Research")["digest"], report["digest"])
+        shared = self.review("publish", self.source, self.root / "share", "--share")
+        self.assertIsNone(shared["markdown"])
+        with ZipFile(shared["zip"]) as bundle:
+            self.assertEqual(bundle.namelist(), ["share/01_文献综述.docx"])
+
     def test_share_exports_only_finished_documents_and_keeps_local_archive(self):
         self.state["papers"]["Li20"].update(upload_rights="local_only", note="PRIVATE NOTE")
         self.write("state.json", self.state)

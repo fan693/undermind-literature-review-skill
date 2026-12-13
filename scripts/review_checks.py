@@ -25,6 +25,13 @@ def questions_for(plan):
         raise ValueError("核对计划版本、文体 purpose 和选文方式 selection")
     for key in ("id", "question", "scope", "inclusion", "exclusion"):
         nonempty_text(plan.get(key), f"review.{key}")
+    if "formal_review" in plan:
+        spec = mapping(plan["formal_review"], "formal_review")
+        if plan["purpose"] != "review" or spec.get("template") not in ("standard", "custom"):
+            raise ValueError("formal_review 仅适用于独立综述，template 须为 standard 或 custom")
+        minimum = spec.get("min_references")
+        if type(minimum) is not int or minimum < 0:
+            raise ValueError("formal_review.min_references 须为非负整数")
     questions = by_id(plan, "questions")
     for qid, item in questions.items():
         nonempty_text(item.get("text"), qid)
@@ -103,7 +110,42 @@ def fingerprint(project):
     return digest.hexdigest()
 
 
-def audit_status(project, digest, used):
+def formal_check(spec, parsed, representative):
+    """Check rendered structure and cited identities. Editorial judgments stay in the audit."""
+    unique = len({representative[key] for key in parsed.keys})
+    minimum = spec["min_references"]
+    blockers = []
+    if unique < minimum:
+        blockers.append(f"去重后实引 {unique} 篇，至少需要 {minimum} 篇")
+    if spec["template"] == "standard":
+        blocks = [(node.tag, node.text_content().strip()) for node in parsed.body if isinstance(node.tag, str)]
+        if not any(tag == "h1" and text for tag, text in blocks):
+            blockers.append("文章题名")
+        sections = [(i, text) for i, (tag, text) in enumerate(blocks) if tag in ("h2", "h3", "h4")]
+        start = sections[0][0] if sections else len(blocks)
+        front = [text for tag, text in blocks[:start] if tag == "p"]
+        for label, pattern in (("中文摘要", r"摘\s*要"), ("中文关键词", r"关\s*键\s*[词字]"),
+                               ("英文摘要", r"abstract\b"), ("英文关键词", r"key\s*words?\b")):
+            if not any(re.match(pattern + r"[\s:：]*\w", line, re.I) for line in front):
+                blockers.append(label)
+        # Check only broad section functions. Exact topics, numbering and order are up to the author.
+        titles = []
+        for i, title in sections:
+            for tag, text in blocks[i+1:]:
+                if tag in ("h1", "h2", "h3", "h4") and tag <= blocks[i][0]:
+                    break
+                if tag == "p" and text:
+                    titles.append(title)
+                    break
+        for label, pattern in (("来源与方法", "来源|检索|选文|筛选|方法|资料范围|文献范围"),
+                               ("讨论与评述", "讨论|评述|评析|局限|限制|展望|反思"),
+                               ("结论", "结论|结语|小结与展望|总结")):
+            if not any(re.search(pattern, title) for title in titles):
+                blockers.append(label)
+    return {**spec, "unique_cited": unique, "blockers": blockers}
+
+
+def audit_status(project, digest, used, plan=None):
     path = project / "review-audit.json"
     if not path.exists():
         return "missing"
@@ -120,6 +162,11 @@ def audit_status(project, digest, used):
     assessment = mapping(audit.get("assessment"), "assessment")
     for aspect in ("synthesis", "evidence", "gap"):
         nonempty_text(assessment.get(aspect), aspect)
+    if plan and "formal_review" in plan:
+        for aspect in ("methods", "presentation"):
+            text = assessment.get(aspect)
+            if not isinstance(text, str) or not text.strip():
+                return "revise"
     if audit.get("unresolved") != []:
         return "revise"
     return "pass"
@@ -173,9 +220,11 @@ def check(project):
     external = check_comparisons(state, project, claims, load(experiments) if experiments.exists() else None)
     if fingerprint(project) != digest:
         raise ValueError("核验期间输入已更新，请重跑 check")
-    result = {"digest": digest, "audit": audit_status(project, digest, used), "coverage": coverage,
+    result = {"digest": digest, "audit": audit_status(project, digest, used, plan), "coverage": coverage,
               "unanswered": [key for key, ids in coverage.items() if not ids],
               "claims": sorted(used), "cited": keys, "pending_candidates": pending,
               "counts_to_review": counts_to_review,
               "needs_source_review": external, "relations": len(data.get("relations", []))}
+    if "formal_review" in plan:
+        result["formal_review"] = formal_check(plan["formal_review"], parsed, representative)
     return result, manuscript

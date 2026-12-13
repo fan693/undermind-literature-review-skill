@@ -104,6 +104,9 @@ def deliver(args):
     report, manuscript = check(project)
     if args.command == "check":
         return report
+    blockers = report.get("formal_review", {}).get("blockers", [])
+    if blockers:
+        raise ValueError("独立综述尚未达到定稿要求，请核对" + "、".join(blockers))
     if report["audit"] != "pass":
         raise ValueError(f"需对当前版本完成独立审读：{report['audit']}，见 review-audit.json")
     from publish_review import publish
@@ -130,7 +133,9 @@ def main(argv=None):
     start.add_argument("--question", required=True)
     start.add_argument("--workspace")
     start.add_argument("--source")
-    start.add_argument("--purpose", choices=PURPOSES, default="chapter")
+    start.add_argument("--purpose", choices=PURPOSES, default="review", help="新课题默认撰写独立学术综述")
+    start.add_argument("--min-references", type=int, help="独立综述实引下限，默认 40，固定清单默认不设下限")
+    start.add_argument("--template", choices=("standard", "custom"), help="自定独立综述版式时选 custom")
     start.add_argument("--selection", choices=SELECTIONS, default="purposeful")
     for command in ("status", "check", "publish", "index"):
         sub = commands.add_parser(command)

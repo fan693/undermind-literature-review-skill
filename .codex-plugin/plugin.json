@@ -1,7 +1,7 @@
 {
   "name": "undermind-literature-review",
-  "version": "2.3.0",
-  "description": "联合检索、跨课题复用文献证据、独立审读并交付可追溯的中文综述。",
+  "version": "2.4.0",
+  "description": "联合检索、跨课题复用文献证据、独立审读并交付可追溯的正式学术综述。",
   "skills": "./skills/",
   "mcpServers": "./.mcp.json",
   "interface": {

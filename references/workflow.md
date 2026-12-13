@@ -18,7 +18,9 @@ python3 "$scripts/review.py" status "$project"
 python3 "$scripts/review.py" init --question "$question" --workspace "$workspace_id" --source "$source_id"
 ```
 
-省略工作区与来源时按问题生成目录名。随后在此目录运行 `ledger.py state.json sync` 即可关联工作区。带工作区和来源再次运行同题 `init` 时会查找文献根目录下已有的单层课题目录，唯一匹配时返回原路径和 `resumed: true`。多个匹配时指定确切目录。自定义目录和已解压的交付副本请直接指定原路径。已有台账可在 `init` 后加 `"$project"` 指定原目录。计划已存在时直接续做。每个研究目录保留一份有效计划。默认文体为开题或论文章节 `chapter`，独立综述选 `--purpose review`，面向研发选 `--purpose rd`。
+省略工作区与来源时按问题生成目录名。随后在此目录运行 `ledger.py state.json sync` 即可关联工作区。带工作区和来源再次运行同题 `init` 时会查找文献根目录下已有的单层课题目录，唯一匹配时返回原路径和 `resumed: true`。多个匹配时指定确切目录。自定义目录和已解压的交付副本请直接指定原路径。已有台账可在 `init` 后加 `"$project"` 指定原目录。计划已存在时直接续做。每个研究目录保留一份有效计划。默认文体为[独立学术综述](formal-review.md) `review`。开题或论文章节选 `--purpose chapter`，面向研发选 `--purpose rd`。
+
+新独立综述会写入 `formal_review`。默认 `min_references` 为 40，固定清单为 0（不额外设限，仍须有引文）。按用户明确要求用 `--min-references N` 指定。默认 `template` 为 `standard`。学校或期刊要求不同语种、标题或结构时用 `--template custom`，由审读者逐项对照模板，保留篇数和审读检查。此选项不安装 Word 模板。既有项目沿用原计划，旧稿不强加新字段。若明确要按新标准改写旧独立综述，保留原稿，在计划中增加 `"formal_review":{"template":"standard","min_references":40}` 后重新核稿。
 
 ## 计划、检索与筛选
 
@@ -73,15 +75,18 @@ python3 "$scripts/review.py" init --question "$question" --workspace "$workspace
 python3 "$scripts/review.py" check "$project"
 ```
 
+有 `formal_review` 时检查 `unique_cited` 和 `blockers`。仅计算正文及表格实际出现且按台账身份合并的文献。标准结构检查一级题名、正文前双语摘要和关键词段，以及带正文的来源与方法、评述或讨论、结语或结论等标题。英文题名、主题综合的质量、方法选择、数字与分册仍需逐项审读。篇数或结构未达标时 `publish` 会停止，即使已有通过记录。
+
 核对 `coverage` 和 `unanswered`。有空缺时先补查或如实说明该问题证据不足。检查 `counts_to_review` 中的统计口径和 `needs_source_review` 返回的原文位置。页内匹配仅说明摘录能在该页找到，复核时还要检查它对应哪一行、哪个基线和哪个测量对象。
 
 让独立审读者在没有作者预设结论的情况下核对本次稿件、证据和关键原文。可用独立上下文的审读任务；条件受限时另做一轮逐项反证复核，如实注明执行方式。核查最强反例、证据缺失、计算与推断、选文偏差和研究空白。记录发现与改动，存在影响结论的未决问题时退回相应步骤。审读工作由助手完成。根据实际审读结果写入 `review-audit.json`，包括：
 
 - `digest` 取本次 check 返回的指纹，`reviewer` 为真实审读方式，`decision` 使用 `pass` 或 `revise`。
 - `checked_claims` 按实际检查的编号列出全部在稿论断。`assessment` 包含 `synthesis`、`evidence`、`gap` 三段具体意见，分别说明研究间关系、证据覆盖范围和结论边界。
+- 含 `formal_review` 的计划还要在 `assessment` 写入 `methods`（来源、选文、核读层次和偏差如何影响判断）和 `presentation`（双语和正文是否相符、是否按问题综合、结语是否回应引言、应用材料是否已分离，定制稿对照指定模板）。两项都需要记录审读依据，缺项将返回 `revise`。
 - `unresolved` 是尚未解决的关键问题数组。内容变更后再次对照新稿和受影响的结论，更新审读记录。指纹用于检查前后版本一致性。
 
-再次运行 check，确认审读状态为 pass。按[发布步骤](publishing.md)交付，在原研究位置运行 index 供后续增量复用。
+再次运行 check，确认审读状态为 pass，定稿缺项为空。按[发布步骤](publishing.md)交付，在原研究位置运行 index 供后续增量复用。
 
 ```bash
 python3 "$scripts/review.py" publish "$project" "$delivery" --pdf

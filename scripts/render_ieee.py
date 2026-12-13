@@ -58,10 +58,10 @@ def number_citations(draft, references, format_group):
     return body, list(numbers)
 
 
-def render(draft, references):
+def render(draft, references, *, include_keys=True):
     body, keys = number_citations(draft, references, lambda group: ", ".join(f"[{n}]" for n in group))
     entries = [
-        f"[{number}] {references[key].strip()} <!-- {reference_marker(key)} -->"
+        f"[{number}] {references[key].strip()}" + (f" <!-- {reference_marker(key)} -->" if include_keys else "")
         for number, key in enumerate(keys, 1)
     ]
     return "\n\n".join([body, "## 参考文献", *entries]) + "\n"

@@ -11,6 +11,7 @@ from xml.etree import ElementTree
 from zipfile import ZipFile, ZIP_DEFLATED
 
 from experiment_evidence import build_report, count_text, markdown
+from render_ieee import render
 from review_checks import check
 from review_io import read_json
 from export_pdf import render_pdf, render_with_kit
@@ -24,6 +25,7 @@ from synthesis import compile_draft, validate_sources
 
 
 WORD = "01_文献综述.docx"
+MARKDOWN = "01_文献综述.md"
 BOOK = "02_文献证据矩阵.xlsx"
 OPTIONAL = ("review.json", "synthesis.json", "review-audit.json", "experiments.json", "search_results.json")
 
@@ -118,11 +120,13 @@ def build(project, output, draft, pdf, warnings, *, share=False):
         (research / "experiment-comparisons.md").write_text(markdown(comparisons), encoding="utf-8")
     else:
         warnings.append(NO_COMPARISONS)
-    doc = parse_manuscript(manuscript.read_text(encoding="utf-8-sig"), read("references.json", {}),
-                           (research / "matrix.md").read_text(encoding="utf-8-sig"))
+    source_text = manuscript.read_text(encoding="utf-8-sig")
+    references = read("references.json", {})
+    doc = parse_manuscript(source_text, references, (research / "matrix.md").read_text(encoding="utf-8-sig"))
     if not share:
         workbook(output / BOOK, papers, doc.rows, comparisons, read("search_results.json", []))
-    profile = "academic" if read("review.json", {}).get("purpose") == "chapter" else "default"
+    purpose = read("review.json", {}).get("purpose")
+    profile = "academic" if purpose in ("chapter", "review") else "default"
     export_document(doc, research, output / WORD, profile=profile, strict_text=True)
     if share:
         check_share_links(output / WORD)
@@ -134,6 +138,9 @@ def build(project, output, draft, pdf, warnings, *, share=False):
     stats = included_status(papers, research, representative)
     coverage = stats["fulltext_coverage"]
     links = [f"[综述 Word 稿]({WORD})", f"[文献证据矩阵]({BOOK})", "[论文索引](Papers/论文索引.md)"]
+    if purpose == "review":
+        (output / MARKDOWN).write_text(render(source_text, references, include_keys=False), encoding="utf-8")
+        links.append(f"[综述 Markdown 成稿]({MARKDOWN})")
     if pdf:
         links.append(f"[综述 PDF]({Path(WORD).with_suffix('.pdf').name})")
     lines = ["# 文献综述与研究材料", "", "完整本地归档含工作区和研究记录。对外提供成稿请用 --share。",
@@ -168,7 +175,8 @@ def build_verified(project, output, draft, pdf, warnings, expected_digest, *, sh
     count = build(project, output, draft, pdf, warnings, share=share)
     if expected_digest:
         verified, _ = check(output / "Research")
-        if verified["digest"] != expected_digest or verified["audit"] != "pass":
+        if (verified["digest"] != expected_digest or verified["audit"] != "pass"
+                or verified.get("formal_review", {}).get("blockers")):
             raise ValueError("交付副本与已审稿件不同，需核对变动并重新发布")
     return count
 
@@ -227,6 +235,7 @@ def publish(project: Path, destination: Path, draft: Path, *, pdf=False, expecte
                     archive.unlink()
                 raise
     return {"directory": str(destination), "zip": str(archive), "word": str(destination / WORD),
+            "markdown": str(destination / MARKDOWN) if (destination / MARKDOWN).is_file() else None,
             "workbook": None if share else str(destination / BOOK),
             "pdf": str((destination / WORD).with_suffix(".pdf")) if pdf else None,
             "papers": count, "warnings": warnings, "mode": "share" if share else "local"}

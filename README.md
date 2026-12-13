@@ -2,13 +2,13 @@
 
 `undermind-literature-review` 把 Undermind、Google 学术和学科数据库的检索结果放进同一份台账。按同一标准筛选、核读和记录页码或图表位置，再生成带 IEEE 引文的可编辑中文 Word 稿。
 
-**V2.3.0 多库检索** · [MIT 许可证](LICENSE) · [第三方声明](THIRD_PARTY_NOTICES.md) · [参与开发](CONTRIBUTING.md) · [安全与隐私](SECURITY.md)
+**V2.4.0 独立学术综述** · [MIT 许可证](LICENSE) · [第三方声明](THIRD_PARTY_NOTICES.md) · [参与开发](CONTRIBUTING.md) · [安全与隐私](SECURITY.md)
 
 Copyright (c) 2026 fan693。项目独立维护，与 Undermind、Google 或其他检索服务没有官方隶属关系。MIT 许可涵盖本项目的原创代码、工作流、提示词、模板、文档和测试。外部服务访问权、论文、数据库内容与用户自己的研究资料由各自的权利人管理。
 
 ## 第一次使用
 
-V2.3.0 支持 Linux 和 WSL。台账、状态、索引和安装包管理使用 Python 3.10 及以上版本的标准库。四个题录接口使用 Python 标准库，Undermind 使用宿主连接，馆藏访问需本人已有权限。整理本地资料无需连接浏览器。
+V2.4.0 支持 Linux 和 WSL。台账、状态、索引和安装包管理使用 Python 3.10 及以上版本的标准库。四个题录接口使用 Python 标准库，Undermind 使用宿主连接，馆藏访问需本人已有权限。整理本地资料无需连接浏览器。
 
 从可信的源码根目录或已校验、解压的技能包根目录运行。脚本位置记录为绝对路径，之后可以切换到课题目录。
 
@@ -34,6 +34,8 @@ python3 -B "$cli" status "/原课题/Research"
 ```bash
 python3 -B "$cli" init --question '多人交叉换位时，单机如何重现参考镜头的主体选择？'
 ```
+
+默认按[独立学术综述](references/formal-review.md)完成中英文题名与摘要、问题界定、选文方法、主题比较、研究评述、局限与结论。新课题按实际引用去重，默认至少 40 篇，固定清单按原范围。用户指定篇数可用 `--min-references N`。写开题或论文章节选 `--purpose chapter`，研发报告选 `--purpose rd`。既有课题按原计划继续。操作手册和练习另册提供。
 
 在可以读取本目录 [SKILL.md](SKILL.md) 的助手中提出研究目标。例如
 
@@ -96,12 +98,12 @@ python3 tools/chrome-service/manage.py client-config --client generic
 
 ```bash
 release="/实际发布包目录"
-market="$HOME/.local/share/undermind-literature-review/plugin-2.3.0"
+market="$HOME/.local/share/undermind-literature-review/plugin-2.4.0"
 plugin="$market/undermind-literature-review"
 (cd "$release" && sha256sum -c SHA256SUMS) &&
   mkdir -p "$(dirname "$market")" &&
   mkdir "$market" &&
-  python3 -m zipfile -e "$release/undermind-literature-review-2.3.0-plugin.zip" "$market" &&
+  python3 -m zipfile -e "$release/undermind-literature-review-2.4.0-plugin.zip" "$market" &&
   python3 -BS "$plugin/scripts/review.py" dist verify "$plugin" --marketplace &&
   codex plugin marketplace add "$plugin" &&
   codex plugin add undermind-literature-review@literature-review
@@ -131,7 +133,7 @@ CI 另外在 Python 3.10 运行台账、安装、索引和 Word 兼容测试。�
 维护者可在构建后运行以下可选检查。它会在临时 HOME 和 CODEX_HOME 内使用本机 Codex CLI，确认源码样例不能直接注册，并逐文件比对插件缓存和原包。此检查不连接浏览器。
 
 ```bash
-python3 -BS tools/check_plugin_install.py dist/undermind-literature-review-2.3.0-plugin.zip
+python3 -BS tools/check_plugin_install.py dist/undermind-literature-review-2.4.0-plugin.zip
 ```
 
 

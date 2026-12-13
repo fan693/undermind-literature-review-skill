@@ -59,6 +59,73 @@ class ResearchFlow(unittest.TestCase):
                                        checked_claims=["C1"], assessment=dict(synthesis="ok", gap="ok",
                                                                             evidence="ok"), unresolved=[]))
 
+    def test_init_formal_defaults_and_explicit_scope(self):
+        def start(name, *args):
+            cmd = [sys.executable, SCRIPTS / "review.py", "init", self.project / name, "--question", "问题", *args]
+            return subprocess.run(cmd, text=True, capture_output=True)
+
+        for name, args, expected in (
+            ("default", [], ("review", "standard", 40)),
+            ("fixed", ["--selection", "fixed"], ("review", "standard", 0)),
+            ("custom", ["--template", "custom", "--min-references", "12"], ("review", "custom", 12)),
+            ("chapter", ["--purpose", "chapter"], ("chapter", None, None)),
+            ("rd", ["--purpose", "rd"], ("rd", None, None)),
+        ):
+            result = start(name, *args)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            plan = json.loads(Path(json.loads(result.stdout)["plan"]).read_text(encoding="utf-8"))
+            spec = plan.get("formal_review", {})
+            self.assertEqual((plan["purpose"], spec.get("template"), spec.get("min_references")), expected)
+        self.assertNotEqual(start("negative", "--min-references", "-1").returncode, 0)
+        self.assertFalse((self.project / "negative").exists())
+        self.assertNotEqual(start("mixed", "--purpose", "rd", "--template", "standard").returncode, 0)
+
+    def test_formal_review_counts_only_distinct_cited_identities(self):
+        from review_checks import formal_check
+        from types import SimpleNamespace
+        manuscript = SimpleNamespace(keys=["A", "A2", "B"], body=[])
+        identities = {"A": "A", "A2": "A", "B": "B", "unused": "unused"}
+        spec = {"template": "custom", "min_references": 3}
+        report = formal_check(spec, manuscript, identities)
+        self.assertEqual(report["unique_cited"], 2)
+        self.assertEqual(len(report["blockers"]), 1)
+        spec["min_references"] = 2
+        self.assertFalse(formal_check(spec, manuscript, identities)["blockers"])
+
+    def test_formal_review_blocks_shortfall_even_with_signed_audit(self):
+        self.plan.update(purpose="review", formal_review={"template": "standard", "min_references": 40})
+        self.save("review", self.plan)
+        self.pass_audit()
+        self.assertEqual(status(self.project)["audit"], "revise")
+        self.assertEqual(check(self.project)[0]["audit"], "revise")
+        audit = json.loads((self.project / "review-audit.json").read_text(encoding="utf-8"))
+        audit["assessment"].update(methods="目的性选文", presentation="已核对文体")
+        self.save("review-audit", audit)
+        report, _ = check(self.project)
+        self.assertEqual(report["audit"], "pass")
+        self.assertIn("英文摘要", report["formal_review"]["blockers"])
+        self.assertIn("来源与方法", report["formal_review"]["blockers"])
+        for flags in ([], ["--share"]):
+            result = subprocess.run([sys.executable, SCRIPTS / "review.py", "publish", self.project,
+                                     self.project / "交付", *flags], text=True, capture_output=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("实引 1 篇，至少需要 40 篇", result.stderr)
+            self.assertFalse((self.project / "交付").exists())
+        self.plan["formal_review"]["min_references"] = True
+        self.save("review", self.plan)
+        with self.assertRaisesRegex(ValueError, "非负整数"):
+            check(self.project)
+
+    def test_formal_review_legacy_review_is_unchanged(self):
+        self.plan.update(purpose="review")
+        self.save("review", self.plan)
+        self.pass_audit()
+        before = (self.project / "review.json").read_bytes()
+        report, _ = check(self.project)
+        self.assertEqual(report["audit"], "pass")
+        self.assertNotIn("formal_review", report)
+        self.assertEqual(before, (self.project / "review.json").read_bytes())
+
     def test_v20_audit_remains_valid_without_upgrading_the_input(self):
         # Golden digest generated from this exact fixture with adc59c0 (V2.0.0).
         self.state["papers"]["A"].pop("local_pdf")

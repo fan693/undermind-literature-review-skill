@@ -1,6 +1,6 @@
 ---
 name: undermind-literature-review
-description: 联合检索、核读与复用论文证据，撰写论文或开题报告中的研究现状，独立审稿并导出中文 Word、Excel 和资料包。
+description: 联合检索、核读与复用论文证据，默认撰写独立学术综述，也可按需撰写论文或开题报告中的研究现状，独立审稿并导出中文 Word、Excel 和资料包。
 ---
 
 # 联合文献检索与综述
