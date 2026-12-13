@@ -59,9 +59,13 @@ python -B "$cli" doctor --require publish
 
 默认 `publish` 生成供本人续做的完整本地归档，含工作区标识、台账和已登记的原文。对外提供成稿用 `publish --share`，按需加 `--pdf`。分享前检查成稿中的隐藏引文键和链接查询参数。两种模式都只在本地生成文件。[交付说明](references/publishing.md)
 
+## 复用日常 Chrome 检索馆藏
+
+在日常 Chrome 已登录图书馆的标签页中执行检索、核对来源并保存 PDF。技能默认只复用现有页面，不新开浏览器、窗口或标签页。需要授权时由本人确认。没有合适页面时会停下说明。[原页检索与下载](references/operations.md#用-chrome-检索与核对全文)
+
 ## 可选的 Chrome 桌面自启服务
 
-希望 Codex、Claude Code、pi 的 MCP 扩展和 VS Code 共用独立的研究窗口时，按[安装与多客户端接入指南](https://github.com/fan693/undermind-literature-review-skill/blob/main/tools/chrome-service/README.md)操作。服务在 Linux 图形桌面登录后自动启动。首次调用浏览器工具时打开专用 Chrome，学术网站需要在该窗口单独登录。
+独立研究窗口有自己的登录状态。仅复用日常 Chrome 时可跳过本节。希望 Codex、Claude Code、pi 的 MCP 扩展和 VS Code 共用独立的研究窗口时，按[安装与多客户端接入指南](https://github.com/fan693/undermind-literature-review-skill/blob/main/tools/chrome-service/README.md)操作。服务在 Linux 图形桌面登录后自动启动。首次调用浏览器工具时打开专用 Chrome，学术网站需要在该窗口单独登录。
 
 在源码根目录执行以下命令即可单独安装服务并检查状态。需要 Google Chrome、Node.js 22.12 以上、npm 和 systemd 用户会话。最后一条命令只输出连接片段，可将 `generic` 换为 `codex`、`claude`、`pi` 或 `vscode`。
 
@@ -75,7 +79,7 @@ python3 tools/chrome-service/manage.py client-config --client generic
 
 ## 可选的 Chrome 插件
 
-已有 `chrome-devtools` 连接时可直接使用 [SKILL.md](SKILL.md)。需要插件提供连接时，在桌面 Chrome 所在设备准备支持 `codex plugin` 的 Codex CLI、Node.js 和 npm。插件通过 npx 加载 [Chrome DevTools MCP 1.16.0](https://github.com/ChromeDevTools/chrome-devtools-mcp/releases/tag/chrome-devtools-mcp-v1.16.0)。使用前请确认网络和服务访问权限。
+已有仅附加日常浏览器的 `chrome-devtools` 连接时可直接使用 [SKILL.md](SKILL.md)。需要插件提供连接时，在桌面 Chrome 所在设备准备支持 `codex plugin` 的 Codex CLI、Node.js 和 npm。插件通过 npx 加载 [Chrome DevTools MCP 1.16.0](https://github.com/ChromeDevTools/chrome-devtools-mcp/releases/tag/chrome-devtools-mcp-v1.16.0)。使用前请确认网络和服务访问权限。
 
 **仅注册干净的插件包目录。** Codex 会把注册源复制到本机缓存，可能包含 Git 忽略的文件。请将开发目录、课题、凭据和虚拟环境留在注册目录外。源码目录没有可直接注册的市场入口。
 
