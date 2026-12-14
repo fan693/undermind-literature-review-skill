@@ -15,7 +15,7 @@ from discovery import discover
 from ledger import read_state, write_state
 from scholar import alert_event
 from search_online import queries
-from search_sources import DEFAULT_PROVIDERS, LANGUAGES, Query, parse, request_for, Unavailable
+from search_sources import DEFAULT_PROVIDERS, LANGUAGES, Query, download, parse, request_for, Unavailable
 
 DOI = "10.5555/example"
 DC = {"id": DOI, "type": "dois", "attributes": dict(doi=DOI, titles=[dict(title="A study")],
@@ -74,6 +74,16 @@ class ExpandedSources(TestCase):
             result(q, dict(response=dict(header=header, results=None)))
         header["total"]["$"] = 0
         self.assertEqual(result(q, dict(response=dict(header=header, results=None))), [])
+
+    def test_epmc_deadline_is_independent_of_other_sources(self):
+        with patch("search_sources.pace"), patch("search_sources.build_opener") as build:
+            opener = build.return_value.open
+            response = opener.return_value.__enter__.return_value
+            response.status = 200
+            response.read.return_value = b"{}"
+            for provider, expected in (("europepmc", 45), ("datacite", 20)):
+                self.assertEqual(download(Query(provider, "dance")), b"{}")
+                self.assertEqual(opener.call_args.kwargs["timeout"], expected)
 
     def test_epmc_rank_uses_bounded_prefix(self):
         q = Query("europepmc", "dance", 2, 2)

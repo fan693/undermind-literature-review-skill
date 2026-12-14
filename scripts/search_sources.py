@@ -160,7 +160,9 @@ def pace(source):
 def download(q):
     try:
         request = request_for(q)
-        with pace(q.source), build_opener(NoRedirect()).open(request, timeout=20) as response:
+        # Europe PMC can take over 20 seconds even for a small metadata page.
+        timeout = 45 if q.source == "europepmc" else 20
+        with pace(q.source), build_opener(NoRedirect()).open(request, timeout=timeout) as response:
             if response.status != 200:
                 raise Unavailable("来源未返回完整页面")
             data = response.read(MAX_RESPONSE + 1)
