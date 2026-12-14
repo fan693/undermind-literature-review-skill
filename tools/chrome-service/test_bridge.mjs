@@ -163,3 +163,19 @@ test('cancelling one lookup does not leak a late reply or block other callers', 
   assert.equal(a.messages.length, 1);
   assert.equal(b.messages.at(-1).result.isError, true);
 });
+
+test('CQU locator returns only the original library tab and ignores sign-in and lookalike sites', async () => {
+  const cqu = libraryURL('https://lib.cqu.edu.cn/index');
+  const other = [{id: 3, url: 'https://lib.cqu.edu.cn.example.org/index'},
+    {id: 5, url: 'https://login.example.org/', selected: true}];
+  let pages = other;
+  const locate = libraryLocator(cqu, async name => {
+    assert.equal(name, 'list_pages');
+    return listed(pages);
+  });
+  assert.deepEqual(await locate(), {state: 'not_found'});
+  pages = [...other, {id: 9, url: cqu.origin + '/index?example=private'}];
+  assert.deepEqual(await locate(), {state: 'located', pageId: 9, origin: cqu.origin});
+  pages.push({id: 12, url: cqu.origin + '/example'});
+  assert.deepEqual(await locate(), {state: 'ambiguous'});
+});

@@ -50,6 +50,26 @@ python3 "$service/manage.py" status
 
 正常输出包括 `enabled`、`active` 和 `Ready`。自启的时间点是**登录图形桌面后**，服务不会更改系统的自动登录设置。浏览器文件工具的工作范围为安装目录内的 `workspace/`。需要导入文件时，请先将允许使用的副本放到那里。
 
+## 重庆大学图书馆预设
+
+首次安装时可直接用下列命令代替普通 install。选择自动配置 Codex 时在安装命令末尾追加 `--codex`。桌面登录时服务尝试在唯一空白页载入[重庆大学图书馆](https://lib.cqu.edu.cn/index)。首次登录与验证码由使用者本人完成，浏览器资料保存在本机的独立目录。
+
+```bash
+python3 manage.py install --preset cqu
+service="$HOME/.local/share/undermind-review-chrome"
+python3 "$service/manage.py" locate-library --preset cqu
+```
+
+已安装本版的用户可显式切换到重庆大学，先保存研究窗口中的工作。重启会关闭该研究窗口。
+
+```bash
+python3 "$service/manage.py" configure-library --preset cqu
+systemctl --user restart undermind-review-chrome.service
+python3 "$service/manage.py" locate-library --preset cqu
+```
+
+旧版管理脚本可直接使用 `configure-library --url https://lib.cqu.edu.cn/index`，重启后使用 `locate-library`。新旧设置兼容。定位时核对 `located`、来源 `https://lib.cqu.edu.cn` 和当前页面编号。再核对弘深搜索或统一检索入口以及本人的实际权限。不要用带会话参数的登录链接作为主页。停用步骤见下一节。
+
 ## 可选的图书馆自启
 
 需要登录桌面后自动打开研究 Chrome 时，把下面的示例换成图书馆的公开 HTTPS 主页。不要使用登录回调、带参数的检索结果或包含账号信息的链接。设置只保存在安装目录下的私有 `library.json`。保存研究窗口中的工作后重启服务，重启会关闭该窗口。

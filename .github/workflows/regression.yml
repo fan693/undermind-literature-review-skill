@@ -89,6 +89,28 @@ jobs:
             python scripts/review.py doctor --require tests
             python -m unittest discover -s scripts/tests -v
           fi
+      - name: Check the CQU kit without an account or browser session
+        run: |
+          scratch="$(mktemp -d)"
+          export CODEX_HOME="$scratch/student"
+          export XDG_CONFIG_HOME="$scratch/settings"
+          python -BS tools/build_cqu_bundle.py "$scratch"
+          (cd "$scratch" && sha256sum -c *.sha256 && python -m zipfile -e *.zip .)
+          cd "$scratch/undermind-cqu"
+          sha256sum -c SHA256SUMS
+          python -IBS install.py --preview
+          test ! -e "$CODEX_HOME/skills"
+          python -IBS install.py
+          python -IBS install.py
+          skill="$CODEX_HOME/skills/undermind-literature-review"
+          python -BS "$skill/scripts/review.py" dist verify "$skill"
+          test -f "$skill/references/cqu.md"
+          test ! -e "$CODEX_HOME/config.toml"
+          test ! -e "$XDG_CONFIG_HOME/systemd"
+          python -BS undermind-review-chrome/manage.py --help | grep -F 'cqu'
+          echo 'tampered' >> skill.zip
+          if python -IBS install.py; then exit 1; fi
+          python -BS "$skill/scripts/review.py" dist verify "$skill"
       - name: Build and verify both packages
         run: |
           python -S scripts/review.py dist build dist
@@ -101,8 +123,8 @@ jobs:
             python -S scripts/review.py dist install "$archive" "$target" --apply
             python -S scripts/review.py dist verify "$target"
             python -S "$target/scripts/review.py" --version
+            test -s "$target/references/cqu.md"
             test ! -e "$target/tools/scholar-service"
-
             test ! -e "$target/tools/chrome-service"
             cmp LICENSE "$target/references/LICENSE.md"
             for doc in THIRD_PARTY_NOTICES.md SECURITY.md CONTRIBUTING.md; do

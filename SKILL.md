@@ -1,6 +1,6 @@
 ---
 name: undermind-literature-review
-description: 联合 Undermind、Google 学术、OpenAlex、Semantic Scholar、Crossref、arXiv、OpenAIRE、DataCite、Europe PMC 和学科库检索论文，合并候选并记录来源。支持检索续做、馆藏补全文、跨课题证据复用、正式学术文献综述、论文或开题报告的研究现状撰写、独立审稿，以及 Word、Excel、PDF 与 ZIP 交付。适用于联合文献检索、综述、相关工作和多库查漏。
+description: 联合 Undermind、Google 学术、OpenAlex、Semantic Scholar、Crossref、arXiv、OpenAIRE、DataCite、Europe PMC 和学科库检索论文，合并候选并记录来源。支持检索续做、馆藏补全文（含重庆大学图书馆、弘深搜索）、跨课题证据复用、正式学术文献综述、论文或开题报告的研究现状撰写、独立审稿，以及 Word、Excel、PDF 与 ZIP 交付。适用于联合文献检索、综述、相关工作和多库查漏。
 ---
 
 # 用 Undermind、Google 学术与学科数据库完成综述
@@ -30,6 +30,8 @@ description: 联合 Undermind、Google 学术、OpenAlex、Semantic Scholar、Cr
 旧稿采用 `{{cite:原键}}` 时可继续用原来的 Word 导出和复查入口。升级旧项目时保留原稿，先核对矩阵与原始证据，按需建立计划和论断记录。
 
 **长期跟踪。** 仅在用户明确要求时，按[快讯绑定说明](references/online-search.md#持续跟踪)配置独立的 Google 学术快讯服务。复用已有绑定和检查时间，核对课题范围，区分订阅确认信与已合账的论文通知。不可把待筛题录计作已引用文献。
+
+**重庆大学馆藏。** 用户提到“重庆大学图书馆”“重大图书馆”“弘深搜索”，或已明确选择重庆大学预设时，先读[重庆大学馆藏指南](references/cqu.md)。检索和补全文时复用已选连接，按题名、DOI 和馆藏覆盖年份核对，区分能检索、已获授权、可读正文和已核验 PDF。不要在普通检索中擅自启用服务、改学校或上传订阅全文。
 
 **馆藏只用原页。** 用户明确为本机构启用自启研究 Chrome 时，先在其服务调用 `locate_library_page`，核对机构来源、当前 `pageId` 和实际登录状态。未选择该模式时，默认复用日常 Chrome 已登录的图书馆页，先确认连接仅附加现有会话，再用 `list_pages` 定位。不要新开浏览器、窗口或标签，不关闭用户标签。两种模式都沿用同一页，不自动改用另一浏览器。断线或登录后重新定位。拿不准连接来源、遇到需要本人处理的认证或必须弹窗时保留现场。详见[浏览器操作](references/operations.md#用-chrome-检索与核对全文)。
 

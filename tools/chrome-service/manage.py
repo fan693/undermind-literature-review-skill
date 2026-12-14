@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from urllib.parse import urlsplit
 
 NAME = "undermind-review-chrome"
 SOURCE = Path(__file__).resolve().parent
@@ -20,6 +21,8 @@ CONFIG = (Path(os.getenv("CODEX_HOME", Path.home() / ".codex")) / "config.toml")
 UNIT_DIR = Path(os.getenv("XDG_CONFIG_HOME", Path.home() / ".config")) / "systemd/user"
 HEADER = "[mcp_servers.chrome-devtools]"
 FILES = ("bridge.mjs", "package.json", "package-lock.json", "manage.py")
+# Public homepage only. Store the same URL-only format as a custom library.
+PRESETS = {"cqu": "https://lib.cqu.edu.cn/index"}
 
 
 def check(condition, message):
@@ -75,7 +78,7 @@ def system(*args, required=True):
                           timeout=45).returncode == 0
 
 
-def atomic(path, data, mode=0o600, expected=None):
+def atomic(path, data, mode=0o600, expected=None, *, create=False):
     path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
         stream.write(data)
@@ -85,7 +88,10 @@ def atomic(path, data, mode=0o600, expected=None):
         if expected is not None:
             check(not path.is_symlink() and path.read_bytes() == expected,
                   "File changed. Keeping current settings.")
-        os.replace(temp, path)
+        if create:
+            os.link(temp, path)  # Exclusive creation of the fully written, private file.
+        else:
+            os.replace(temp, path)
     finally:
         temp.unlink(missing_ok=True)
 
@@ -278,10 +284,24 @@ def locate_library(service):
             return info
 
 
-def install(root, codex, service=Service()):
+def check_location(info, entry):
+    expected = "https://" + urlsplit(library_url(entry)).netloc
+    check(info.get("state") == "located" and info.get("origin") == expected
+          and type(info.get("pageId")) is int and info["pageId"] >= 0,
+          "Unexpected library page. Confirm the active configuration and restart the service.")
+    return {key: info[key] for key in ("state", "origin", "pageId")}
+
+
+def install(root, codex, service=Service(), *, preset=None):
     check_root(root)
+    requested = library_url(PRESETS[preset]) if preset else None
+    current = read_library(root)
+    if requested and current:
+        check(current == requested, "An existing library is configured. Use configure-library to change it.")
     if service.file.exists() or service.file.is_symlink():
         state = owned(root, service)
+        check(not requested or current == requested,
+              "Already installed. Use configure-library --preset to opt in.")
         check(bool(state["codex"]) == codex, "Existing installation has different Codex settings")
         if codex:
             check(str(CONFIG) == state["config"] and (server_settings(CONFIG.read_text()) or {}).get("command") == str(root / "connect"),
@@ -308,10 +328,10 @@ def install(root, codex, service=Service()):
         patched, state["codex"] = configure(raw, root / "connect")
         state["config"] = str(CONFIG)
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
-    read_library(root)
     check(all(p.name in {"profile", "workspace"} and p.is_dir() and not p.is_symlink()
               for p in root.iterdir() if p.name != "library.json"), "Choose an empty installation directory")
     written = False
+    created_library = None
     try:
         for file in FILES:
             shutil.copyfile(SOURCE / file, root / file)
@@ -320,6 +340,11 @@ def install(root, codex, service=Service()):
         launcher = "#!/bin/sh\nexec " + shlex.join([node, str(root / "bridge.mjs"), "connect", service.name]) + "\n"
         atomic(root / "connect", launcher.encode(), 0o700)
         atomic(root / "installed.json", json.dumps(state).encode())
+        if requested and not current:
+            # Do not overwrite a setting that appeared during npm installation.
+            contents = json.dumps({"url": requested}).encode()
+            atomic(root / "library.json", contents, create=True)
+            created_library = contents
         service.file.parent.mkdir(parents=True, exist_ok=True)
         with service.file.open("xb") as handle:
             written = True
@@ -335,6 +360,10 @@ def install(root, codex, service=Service()):
             service.file.unlink()
             system("daemon-reload")
         remove_files(root)
+        path = root / "library.json"
+        if (created_library and not path.is_symlink() and path.is_file()
+                and path.read_bytes() == created_library):
+            path.unlink()
         raise
     print("Installed", root / "connect")
 
@@ -376,6 +405,8 @@ def main():
     parser.add_argument("action", choices=["install", "status", "uninstall", "client-config",
                                            "configure-library", "locate-library"])
     library = parser.add_mutually_exclusive_group()
+    library.add_argument("--preset", choices=tuple(PRESETS),
+                         help="cqu = 重庆大学图书馆 (install, configure-library, locate-library)")
     library.add_argument("--url", help="Stable public library homepage")
     library.add_argument("--clear", action="store_true", help="Disable automatic browser startup")
     parser.add_argument("--codex", action="store_true", help="Switch the user's chrome-devtools command during install")
@@ -385,8 +416,12 @@ def main():
     args = parser.parse_args()
     if (args.action == "client-config") != bool(args.client):
         parser.error("Use client-config with --client")
-    if (args.action == "configure-library") != (args.url is not None or args.clear):
-        parser.error("Use configure-library with --url or --clear")
+    if args.preset and args.action not in ("install", "configure-library", "locate-library"):
+        parser.error("Use --preset with install, configure-library or locate-library")
+    if args.action != "configure-library" and (args.url is not None or args.clear):
+        parser.error("Use --url or --clear with configure-library")
+    if args.action == "configure-library" and not (args.preset or args.url is not None or args.clear):
+        parser.error("Use configure-library with --preset, --url or --clear")
     if args.codex and args.action != "install":
         parser.error("--codex is an installation option")
     check(sys.platform == "linux" and os.getuid() != 0, "Use a Linux desktop session as a regular user")
@@ -403,18 +438,21 @@ def main():
     if receipt.is_file() and not args.instance:
         service = Service(json.loads(receipt.read_text()).get("instance", ""))
     if args.action == "install":
-        install(root, args.codex, service)
+        install(root, args.codex, service, preset=args.preset)
     elif args.action == "uninstall":
         uninstall(root, service)
     elif args.action == "configure-library":
         owned(root, service)
-        configure_library(root, args.url)
+        configure_library(root, PRESETS[args.preset] if args.preset else args.url)
         print("Save work in the research browser before applying changes with")
         print("systemctl --user restart", service.unit)
     elif args.action == "locate-library":
         owned(root, service)
-        check(read_library(root), "Library startup is disabled")
-        print(json.dumps(locate_library(service)))
+        entry = read_library(root)
+        check(entry, "Library startup is disabled")
+        if args.preset:
+            check(entry == PRESETS[args.preset], "Different library configured. Check the selected preset.")
+        print(json.dumps(check_location(locate_library(service), entry)))
     else:
         state = owned(root, service)
         system("is-enabled", service.unit)
