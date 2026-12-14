@@ -1,18 +1,22 @@
 """Execute a bounded review plan. Only metadata is sent to bibliographic providers."""
 from argparse import Namespace
 from collections import Counter
+from dataclasses import replace
+from datetime import date
+from email.errors import MessageError
+from itertools import islice
 import os
 from pathlib import Path
 import re
-from dataclasses import replace
 import time
 
 from ledger import read_state, state_lock, write_state
 from paper_identity import doi_id, text_id, valid_doi
 from review_io import check_binding, read_json
-from search_audit import scope, open_audit, record, resolve
+from search_audit import scope, open_audit, record, resolve, unique_hits
 from search_online import binding, event_id, lookup, queries
-from search_sources import DEFAULT_PROVIDERS, PROVIDERS, SCHOLAR_ENV
+from search_sources import DEFAULT_PROVIDERS, PROVIDERS, SCHOLAR_ENV, LANGUAGES
+from scholar import alert_event
 
 
 def add_command(commands):
@@ -21,6 +25,8 @@ def add_command(commands):
     cmd.add_argument("--apply", action="store_true", help="执行联网和合账，缺省只列计划")
     cmd.add_argument("--local", action="store_true", help="仅无平台绑定的新项目可建独立本地台账")
     cmd.add_argument("--providers", nargs="+", choices=tuple(PROVIDERS))
+    cmd.add_argument("--scholar-alerts", type=Path,
+                     help="仅导入明确授权给本课题的 Google 学术提醒 .eml 目录，不访问邮箱或结果页")
     cmd.add_argument("--run-id", default="initial")
     cmd.add_argument("--pages", type=int, default=1)
     cmd.add_argument("--limit", type=int, default=20)
@@ -124,7 +130,15 @@ def discover(args):
         check_binding(plan, state)
         open_audit(state)
     batch = jobs(plan, state, args)
-    result = {"outcome": "preview", "run_id": args.run_id, "requests": len(batch),
+    folder = getattr(args, "scholar_alerts", None)
+    alerts = []
+    if folder is not None:
+        if folder.is_symlink() or not folder.is_dir():
+            raise ValueError("需要本课题专用的提醒目录")
+        alerts = list(islice((p for p in folder.iterdir() if p.suffix.lower() == ".eml"), 101))
+        if len(alerts) > 100:
+            raise ValueError("每批最多 100 封提醒")
+    result = {"outcome": "preview", "alert_files": len(alerts), "run_id": args.run_id, "requests": len(batch),
               "providers": dict(Counter(q.source for q, _ in batch)),
               "scholar_api_configured": bool(os.getenv(SCHOLAR_ENV))}
     if not args.apply:
@@ -180,6 +194,31 @@ def discover(args):
                             resolved=sum("resolution" in hit for hit in saved["hits"])))
         return saved
 
+    # Isolate individual malformed messages. Never persist paths or request a search with email text.
+    incomplete_alerts = []
+    for index, path_alert in enumerate(sorted(alerts), 1):
+        try:
+            event, skipped = alert_event(path_alert, "本课题已订阅的新增文献", date.today())
+            unique_hits(event["hits"], external=True)
+        except (LookupError, ValueError, OSError, MessageError, RecursionError, AssertionError):
+            incomplete_alerts.append(index)
+            continue
+        key = event_id("scholar-alerts", event["hits"])
+        with state_lock(path):
+            current = read_state(path)
+            open_audit(current)
+            if read_json(source) != plan or binding(current) != initial:
+                raise ValueError("导入提醒时计划或课题发生变化")
+            saved = current["search_audit"]["events"].get(key)
+            reused = saved is not None
+            if not reused:
+                saved = record(current, dict(event, id=key))
+                write_state(path, current)
+            state = current
+        reports.append(dict(id=key, source="scholar-alerts", mode="alert", reused=reused,
+                            outcome=saved["outcome"], hits=saved["raw_count"], skipped=skipped))
+        if skipped:
+            incomplete_alerts.append(index)
     pending = []
     for q, anchor in batch:
         event = one(q, anchor, False)
@@ -190,13 +229,16 @@ def discover(args):
     deadline = time.monotonic() + 65
     for q, anchor, event in pending:
         # Delay transient retries until other providers have completed. Rate limits still apply.
-        if q.source != "scholar-api" and not re.search(r"HTTP (401|403|404)", event["note"]):
+        if (q.mode == "doi" and "HTTP 404" in event["note"]
+                and (not args.providers or "datacite" in args.providers)):
+            event = one(replace(q, source="datacite"), anchor, True)
+        elif q.source != "scholar-api" and not re.search(r"HTTP (401|403|404)", event["note"]):
             retry = replace(q, mode="most-cited") if q.source == "semantic-scholar" and q.mode == "search" else q
             token = event_id(retry.source, retry.text, retry.mode, retry.page, retry.limit, args.run_id, anchor)
             if event_id(token, "retry-1") not in state["search_audit"]["events"] and "限流" in event["note"]:
                 cache = Path(os.getenv("XDG_CACHE_HOME") or Path.home() / ".cache") / "undermind-literature-review"
                 try:
-                    with (cache / (q.source + ".lock")).open("rb") as handle:
+                    with (cache / (("openalex" if q.source in LANGUAGES else q.source) + ".lock")).open("rb") as handle:
                         wait = float(handle.read(64)) - time.time()
                     if 0 < wait <= deadline - time.monotonic():
                         time.sleep(wait)
@@ -208,7 +250,11 @@ def discover(args):
     conflicts = [dict(event=e["id"], key=h["cite_key"], candidates=h.get("possible_keys"))
                  for e in state["search_audit"]["events"].values()
                  for h in e["hits"] if h["action"] == "needs_review"]
-    return {**result, "outcome": "incomplete" if remaining else "completed",
+    api = [e for e in reports if e["source"] == "scholar-api"]
+    history = ("unqueried" if not api else "incomplete" if any(
+        e["outcome"] != "completed" for e in api) else "queried")
+    return {**result, "outcome": "incomplete" if remaining or incomplete_alerts else "completed",
+            "scholar_search": history, "incomplete_alerts": incomplete_alerts,
             "events": reports, "unavailable": remaining, "needs_review": conflicts,
             "candidate_keys": [k for k, p in state["papers"].items() if p["screening"] == "candidate"],
             "fulltext_queue": [k for k, p in state["papers"].items()

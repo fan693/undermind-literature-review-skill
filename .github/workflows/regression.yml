@@ -68,7 +68,7 @@ jobs:
           python -B -m unittest discover -s tools/tests -v
           if [ "${{ matrix.python }}" = "3.10" ]; then
             python scripts/review.py doctor --require publish
-            (cd scripts/tests && python -m unittest -v test_onboarding test_distribution test_release_documents test_search_online test_coverage_and_word test_catalogue)
+            (cd scripts/tests && python -m unittest -v test_onboarding test_distribution test_release_documents test_search_online test_expanded_search test_coverage_and_word test_catalogue)
           else
             python scripts/review.py doctor --require tests
             python -m unittest discover -s scripts/tests -v

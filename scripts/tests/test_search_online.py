@@ -47,6 +47,14 @@ def reply(q):
         return payload({"status": "ok", "message": body})
     if q.source == "openalex":
         return payload({"meta": {"count": 21, "page": q.page, "per_page": q.limit}, "results": [WORK]})
+    if q.source == "datacite":
+        return payload({"meta": {"page": q.page, "total": 0}, "data": []})
+    if q.source == "openaire":
+        header = {"page": {"$": q.page}, "size": {"$": q.limit}, "total": {"$": 0}}
+        return payload({"response": {"header": header, "results": None}})
+    if q.source == "europepmc":
+        return payload(dict(request=dict(queryString=q.text, cursorMark="*", resultType="lite",
+                                         pageSize=q.offset+q.limit), hitCount=0, resultList=dict(result=[])))
     if q.source == "arxiv":
         return FEED
     if q.mode in ("references", "citations"):

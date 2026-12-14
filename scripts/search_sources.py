@@ -18,9 +18,14 @@ import xml.etree.ElementTree as ET
 from paper_identity import doi_id, valid_doi, sensitive_url
 
 PROVIDERS = {"openalex": "OpenAlex", "semantic-scholar": "Semantic Scholar",
-             "crossref": "Crossref", "arxiv": "arXiv"}
+             "crossref": "Crossref", "arxiv": "arXiv",
+             "openaire": "OpenAIRE", "datacite": "DataCite", "europepmc": "Europe PMC"}
 S2_FIELDS = "title,authors,externalIds,year,venue,citationCount,abstract"
 DEFAULT_PROVIDERS = tuple(PROVIDERS)
+LANGUAGES = {f"openalex-{lang}": lang for lang in ("zh", "ko", "ja")}
+PROVIDERS.update({key: f"OpenAlex ({lang})" for key, lang in LANGUAGES.items()})
+TEXT_TYPES = ("Text", "JournalArticle", "ConferencePaper", "Preprint", "Dissertation",
+              "Book", "BookChapter", "Report")
 PROVIDERS["scholar-api"] = "Google Scholar (SerpApi)"
 SCHOLAR_ENV = "UNDERMIND_SCHOLAR_SERPAPI_KEY"
 MAX_RESPONSE = 8 * 1024 * 1024
@@ -51,7 +56,7 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 def request_for(q):
-    headers = {"User-Agent": "literature-review-skill/2.5 (interactive metadata lookup)",
+    headers = {"User-Agent": "literature-review-skill/2.6 (interactive metadata lookup)",
                "Accept": "application/json"}
     if q.source == "scholar-api":
         if not os.getenv(SCHOLAR_ENV):
@@ -59,12 +64,29 @@ def request_for(q):
         endpoint = "https://serpapi.com/search.json"
         params = {"engine": "google_scholar", "q": q.text, "start": q.offset, "num": q.limit,
                   "api_key": os.environ[SCHOLAR_ENV]}
-    elif q.source == "openalex":
+    elif q.source == "openalex" or q.source in LANGUAGES:
         endpoint = "https://api.openalex.org/works"
         params = {"search": q.text, "page": q.page, "per_page": q.limit,
                   "select": "id,doi,title,publication_year,authorships,primary_location,cited_by_count"}
+        if q.source in LANGUAGES:
+            params["filter"] = "language:" + LANGUAGES[q.source]
         if os.getenv("OPENALEX_API_KEY"):
             params["api_key"] = os.environ["OPENALEX_API_KEY"]
+    elif q.source == "datacite":
+        endpoint = "https://api.datacite.org/dois"
+        params = {"fields[dois]": "doi,titles,creators,publicationYear,publisher,types"}
+        if q.mode == "doi":
+            endpoint += "/" + quote(q.text, safe="/")
+        else:
+            params.update({"query": f"({q.text}) AND types.resourceTypeGeneral:({' OR '.join(TEXT_TYPES)})",
+                           "page[number]": q.page, "page[size]": q.limit})
+    elif q.source == "openaire":
+        endpoint = "https://api.openaire.eu/search/publications"
+        params = {"title": q.text, "format": "json", "page": q.page, "size": q.limit}
+    elif q.source == "europepmc":
+        # The endpoint uses opaque cursors, not page numbers. Slice a single bounded prefix.
+        endpoint = "https://www.ebi.ac.uk/europepmc/webservices/rest/search"
+        params = {"query": q.text, "format": "json", "resultType": "lite", "pageSize": q.offset + q.limit}
     elif q.source == "crossref":
         endpoint = "https://api.crossref.org/works"
         if q.mode == "doi":
@@ -100,6 +122,8 @@ def request_for(q):
 
 @contextmanager
 def pace(source):
+    if source in LANGUAGES:
+        source = "openalex"
     # Coordinate short-lived CLI processes, including concurrent projects on this account.
     cache = Path(os.getenv("XDG_CACHE_HOME") or Path.home() / ".cache") / "undermind-literature-review"
     cache.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -239,6 +263,50 @@ def arxiv(data, q):
     return hits, total
 
 
+def datacite(item):
+    info = item["attributes"]
+    if item["type"] != "dois" or doi_id(item["id"]) != doi_id(info["doi"]):
+        raise ValueError("DataCite 标识冲突")
+    if info["types"]["resourceTypeGeneral"] not in TEXT_TYPES:
+        raise ValueError("DataCite 返回非文献资源")
+    names = [" ".join(filter(None, (a.get("givenName"), a.get("familyName")))) or a.get("name")
+             for a in info.get("creators", [])]
+    return row(plain(info["titles"][0]["title"]), info["doi"], authors=names,
+               year=info.get("publicationYear"), venue=info.get("publisher"))
+
+
+def europepmc(item):
+    source, key = item["source"], item["id"]
+    if not re.fullmatch(r"[A-Z0-9]+", source) or not re.fullmatch(r"[\w.:-]+", key):
+        raise ValueError("Europe PMC 标识异常")
+    return row(plain(item["title"]), item.get("doi"), f"https://europepmc.org/article/{source}/{key}",
+               (item.get("authorString") or "").rstrip(".").split(", "),
+               int(item["pubYear"]) if item.get("pubYear") else None,
+               item.get("journalTitle"), item.get("citedByCount"))
+
+
+def sequence(value):
+    # OpenAIRE serializes singleton XML elements as objects instead of arrays.
+    return value if isinstance(value, list) else ([] if value is None else [value])
+
+
+def openaire(item):
+    rec = item["metadata"]["oaf:entity"]["oaf:result"]
+    titles = sequence(rec["title"])
+    title = next((t for t in titles if t.get("@classid") == "main title"), titles[0])
+    dois = {doi_id(x["$"]) for x in sequence(rec.get("pid")) if x.get("@classid") == "doi"}
+    # Several versions may share the same aggregate record. Never guess a preferred DOI.
+    doi = next(iter(dois)) if len(dois) == 1 else None
+    key = item["header"]["dri:objIdentifier"]["$"]
+    if not re.fullmatch(r"[\w.-]+::[\w.-]+", key):
+        raise ValueError("OpenAIRE 标识异常")
+    url = "https://explore.openaire.eu/search/publication?pid=" + quote(doi, safe="") if doi else (
+        "https://explore.openaire.eu/search/publication?articleId=" + quote(key, safe=""))
+    names = [a.get("$") for a in sequence(rec.get("creator"))]
+    venue = next((a.get("$") for a in sequence(rec.get("journal"))), None)
+    return row(plain(title["$"]), doi, url, names, venue=venue)
+
+
 def scholar_result(item):
     # Never keep the connector's signed citation links, API tokens or search URL.
     url = item["link"]
@@ -260,7 +328,36 @@ def parse(q, data):
             doc = json.loads(data)
             if not isinstance(doc, dict) or "error" in doc:
                 raise ValueError("来源返回错误")
-            if q.source == "openalex":
+            if q.source == "datacite":
+                convert = datacite
+                if q.mode == "doi":
+                    items, total = [doc["data"]], 1
+                    if doi_id(doc["data"]["id"]) != q.text:
+                        raise ValueError("返回了不同 DOI")
+                else:
+                    if doc["meta"]["page"] != q.page:
+                        raise ValueError("DataCite 页码不匹配")
+                    total, items = doc["meta"]["total"], doc["data"]
+            elif q.source == "openaire":
+                response = doc["response"]
+                header = response["header"]
+                if (header["page"]["$"], header["size"]["$"]) != (q.page, q.limit):
+                    raise ValueError("OpenAIRE 页码不匹配")
+                total = header["total"]["$"]
+                results = response["results"]
+                items = [] if results is None else sequence(results["result"])
+                convert = openaire
+            elif q.source == "europepmc":
+                request = doc["request"]
+                size = q.offset + q.limit
+                if (request["cursorMark"] != "*" or request["pageSize"] != size
+                        or request["queryString"] != q.text or request["resultType"] != "lite"):
+                    raise ValueError("Europe PMC 查询不匹配")
+                total, items, convert = doc["hitCount"], doc["resultList"]["result"], europepmc
+                if not isinstance(items, list) or len(items) != min(total, size):
+                    raise ValueError("Europe PMC 返回不完整")
+                items = items[q.offset:size]
+            elif q.source == "openalex" or q.source in LANGUAGES:
                 meta = doc["meta"]
                 if meta["page"] != q.page or meta["per_page"] != q.limit:
                     raise ValueError("页码不匹配")
@@ -280,7 +377,7 @@ def parse(q, data):
                         raise ValueError("返回了不同 DOI")
                 else:
                     total, items = message["total-results"], message["items"]
-            else:
+            elif q.source == "semantic-scholar":
                 items, convert = doc["data"], semantic
                 if q.mode == "search":
                     total = doc["total"]
@@ -297,6 +394,8 @@ def parse(q, data):
                 if q.mode in ("citations", "references"):
                     edge = "citingPaper" if q.mode == "citations" else "citedPaper"
                     items = [it[edge] for it in items]
+            else:
+                raise ValueError("未知来源")
             if not isinstance(items, list):
                 raise ValueError("缺少结果数组")
             hits = [convert(item) for item in items]

@@ -25,7 +25,7 @@
 
 运行环境可包括 Python、Git、Node.js、npm、Poppler、LibreOffice、系统字体、Codex 和 Chrome。各工具由用户在本机安装。CI 使用 GitHub Actions 的 checkout、setup-python 和 setup-node，具体版本由工作流文件记录。
 
-检索脚本通过 Python 标准库访问 [OpenAlex](https://help.openalex.org/api/)、[Semantic Scholar](https://api.semanticscholar.org/api-docs/graph)、[Crossref](https://www.crossref.org/documentation/retrieve-metadata/rest-api/) 和 [arXiv](https://info.arxiv.org/help/api/tou.html)。各服务的授权、限额和数据再利用条件分别适用。Google 学术可选用用户授权的 [SerpApi](https://serpapi.com/google-scholar-api)。另排引文可调用用户环境中的 [Pandoc](https://pandoc.org/) 和本地 CSL 样式。安装包不分发这些服务、工具或样式。分发包未包含数据库导出内容。
+检索脚本通过 Python 标准库访问 [OpenAlex](https://help.openalex.org/api/)、[Semantic Scholar](https://api.semanticscholar.org/api-docs/graph)、[Crossref](https://www.crossref.org/documentation/retrieve-metadata/rest-api/)、[arXiv](https://info.arxiv.org/help/api/tou.html)、[DataCite](https://support.datacite.org/docs/api-queries)、[Europe PMC](https://europepmc.org/RestfulWebService) 和 [OpenAIRE](https://www.openaire.eu/terms)。OpenAIRE 提供相应记录的元数据（CC BY），使用这些题录时保留归属。各服务的授权、限额和数据再利用条件分别适用。Google 学术可选用用户授权的 [SerpApi](https://serpapi.com/google-scholar-api)。另排引文可调用用户环境中的 [Pandoc](https://pandoc.org/) 和本地 CSL 样式。安装包不分发这些服务、工具或样式。分发包未包含数据库导出内容。
 
 本项目由社区独立维护。Undermind、Google 学术、Chrome 及各数据库的名称用于说明兼容性和检索流程。商标及服务归各自权利人所有。本项目未获得这些服务的官方背书。
 

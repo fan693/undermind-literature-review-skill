@@ -12,6 +12,7 @@ node_modules/
 *.pdf
 *.docx
 *.ris
+*.eml
 *.sqlite
 *.sqlite-*
 *.sqlite3

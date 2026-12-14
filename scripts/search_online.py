@@ -18,7 +18,7 @@ def add_commands(commands):
     mode.add_argument("--doi", help="在 Crossref 按完整 DOI 核对题录")
     mode.add_argument("--citations", metavar="KEY", help="Semantic Scholar 查询引用本篇的论文")
     mode.add_argument("--references", metavar="KEY", help="Semantic Scholar 查询本篇参考文献")
-    fetch.add_argument("--providers", choices=tuple(PROVIDERS), nargs="+", help="关键词来源，默认四库")
+    fetch.add_argument("--providers", choices=tuple(PROVIDERS), nargs="+", help="关键词来源，默认七库")
     fetch.add_argument("--s2-order", choices=("relevance", "citations"), default="relevance",
                        help="Semantic Scholar 默认相关性，citations 按被引数降序查关键词")
     fetch.add_argument("--limit", type=int, default=10, help="每库本页数量，1 到 50")
@@ -78,7 +78,7 @@ def queries(args, state):
     for q in result:
         if len(q.text) > 1024 or any(ord(c) < 32 for c in q.text):
             raise ValueError("请使用单行、最多 1024 字的检索式")
-        if q.offset + q.limit > (1000 if q.source == "semantic-scholar" else 10000):
+        if q.offset + q.limit > (1000 if q.source in ("semantic-scholar", "europepmc") else 10000):
             raise ValueError("分页超出来源支持的范围，请细化检索式")
     return result
 
@@ -88,6 +88,10 @@ def lookup(q, batch, anchor):
     event = dict(date=date.today().isoformat(), method=q.mode if anchor else "database",
                  provider=PROVIDERS[q.source], query=q.text,
                  note=f"API {q.mode}, page={q.page}, limit={q.limit}, run={batch}")
+    if q.source == "openaire":
+        event["note"] += "，title search, metadata by OpenAIRE (CC BY), https://www.openaire.eu/"
+    if q.source == "datacite" and q.mode == "search":
+        event["note"] += "，限定论文、学位论文、书籍、章节、预印本和报告等文本类型"
     if anchor:
         event["anchor"] = anchor
     try:

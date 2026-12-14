@@ -1,6 +1,6 @@
 ---
 name: undermind-literature-review
-description: 联合 Undermind、Google 学术、OpenAlex、Semantic Scholar、Crossref、arXiv 和学科库检索论文，合并候选并记录来源。支持检索续做、馆藏补全文、跨课题证据复用、正式学术文献综述、论文或开题报告的研究现状撰写、独立审稿，以及 Word、Excel、PDF 与 ZIP 交付。适用于联合文献检索、综述、相关工作和多库查漏。
+description: 联合 Undermind、Google 学术、OpenAlex、Semantic Scholar、Crossref、arXiv、OpenAIRE、DataCite、Europe PMC 和学科库检索论文，合并候选并记录来源。支持检索续做、馆藏补全文、跨课题证据复用、正式学术文献综述、论文或开题报告的研究现状撰写、独立审稿，以及 Word、Excel、PDF 与 ZIP 交付。适用于联合文献检索、综述、相关工作和多库查漏。
 ---
 
 # 用 Undermind、Google 学术与学科数据库完成综述
@@ -19,7 +19,7 @@ description: 联合 Undermind、Google 学术、OpenAlex、Semantic Scholar、Cr
 
 默认在 `~/bigdata/文献` 工作。已有项目先找原始台账及已归档论文，保留其引用键、路径和选文范围。新标准独立综述自动创建可填写的 draft.md，续做不得覆盖。新课题按研究问题建独立目录，论文、Research 工作数据与交付目录均在该课题下。共享索引置于文献根目录。指定其他根目录时统一用 `UNDERMIND_PDF_ROOT`。若当前环境只读，先读取可用资料，在可写临时目录核对流程，明确告知哪些正式文件尚未写入。
 
-按[研究计划、证据与独立审稿](references/workflow.md)执行 V2.5。续做旧资料时参照[兼容说明](references/v2.1.md)，先用原路径和原键检查。助手负责完成各阶段，向用户提供研究成果。检索、补全文、审读、改稿等局部任务可从对应阶段进入。
+按[研究计划、证据与独立审稿](references/workflow.md)执行 V2.6。续做旧资料时参照[兼容说明](references/v2.1.md)，先用原路径和原键检查。助手负责完成各阶段，向用户提供研究成果。检索、补全文、审读、改稿等局部任务可从对应阶段进入。
 
 1. **研究计划**。从用户的使用场景确定文体，拆出可由文献回答的子问题，记录检索式与纳排依据。已建项目先运行 `status`，查[跨课题索引](references/catalogue.md)核对可复用证据。
 2. **查找与筛选**。按下文定位来源、合并题录，用 `ledger.py … screen` 成批记录入选、排除与疑难理由。对新证据追溯其来源。每次增补只处理新增、变化和待核项目。
@@ -31,7 +31,7 @@ description: 联合 Undermind、Google 学术、OpenAlex、Semantic Scholar、Cr
 
 **馆藏只用原页。** 用户明确为本机构启用自启研究 Chrome 时，先在其服务调用 `locate_library_page`，核对机构来源、当前 `pageId` 和实际登录状态。未选择该模式时，默认复用日常 Chrome 已登录的图书馆页，先确认连接仅附加现有会话，再用 `list_pages` 定位。不要新开浏览器、窗口或标签，不关闭用户标签。两种模式都沿用同一页，不自动改用另一浏览器。断线或登录后重新定位。拿不准连接来源、遇到需要本人处理的认证或必须弹窗时保留现场。详见[浏览器操作](references/operations.md#用-chrome-检索与核对全文)。
 
-**在线检索。** 研究计划准备好后按[多库检索指南](references/online-search.md)执行 `review.py discover "$project" --apply`，筛后加 `--verify-dois` 补核并追引。无平台绑定、无原始台账的新课题可用 `--local`。只查题录用 `search - fetch --query`。结合宿主的 Undermind 和学科库。Google 学术优先使用已启用的自动接口，缺少接入时由助手自动改查可用来源并说明遗漏。链接不算已查。浏览器由主会话集中操作。
+**在线检索。** 研究计划准备好后按[多库检索指南](references/online-search.md)执行 `review.py discover "$project" --apply`，筛后加 `--verify-dois` 补核并追引。无平台绑定、无原始台账的新课题可用 `--local`。只查题录用 `search - fetch --query`。结合宿主的 Undermind 和学科库。默认检索七库。按课题地域补查中文、韩文、日文等原语检索式。Google 学术仅在接入可用时查历史结果。获准使用的 Scholar 邮件提醒单列为新增线索。未覆盖的部分由助手改查其他来源并说明缺口，不要求读者导出，不用 Chrome 自动抓取 Scholar 搜索页。链接不算已查。浏览器由主会话集中操作。
 
 ## 确定研究范围与原项目
 
