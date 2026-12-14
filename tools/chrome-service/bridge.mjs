@@ -92,6 +92,10 @@ export function libraryLocator(entry, call) {
     const homePages = matches.filter(p => p.url === entry.href);
     const match = matches.length === 1 ? matches[0] :
       matches.find(p => p.selected) ?? (homePages.length === 1 && homePages[0]);
+    // A same-origin error page is not a library result. Do not expose its title or retry it.
+    if (match && /^\s*(?:401 Unauthorized|403 Forbidden|429 Too Many Requests)\s*$/i.test(match.title)) {
+      return {state:'access_denied'};
+    }
     if (match) return {state:'located', pageId:match.id, origin:entry.origin};
     if (matches.length) return {state:'ambiguous'};
     const only = pages.length === 1 && pages[0];

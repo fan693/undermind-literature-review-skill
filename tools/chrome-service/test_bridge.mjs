@@ -179,3 +179,19 @@ test('CQU locator returns only the original library tab and ignores sign-in and 
   pages.push({id: 12, url: cqu.origin + '/example'});
   assert.deepEqual(await locate(), {state: 'ambiguous'});
 });
+
+test('a same-origin rejection is neither a search page nor a reason to navigate again', async () => {
+  const entry = libraryURL('https://lib.cqu.edu.cn/index');
+  let title, inspections = 0;
+  const locate = libraryLocator(entry, async name => {
+    assert.equal(name, 'list_pages');
+    inspections++;
+    return listed([{id: 1, title, url: entry.href}]);
+  });
+  for (title of ['403 Forbidden', '401 Unauthorized', '429 Too Many Requests']) {
+    assert.deepEqual(await locate(), {state: 'access_denied'});
+  }
+  assert.equal(inspections, 3);
+  title = '重庆大学图书馆';
+  assert.deepEqual(await locate(), {state: 'located', pageId: 1, origin: entry.origin});
+});

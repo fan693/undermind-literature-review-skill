@@ -34,7 +34,7 @@ python3 "$service/manage.py" status
 python3 "$service/manage.py" locate-library --preset cqu
 ```
 
-预期返回 `located` 和 `https://lib.cqu.edu.cn`。定位只确认页面来源。若正在认证、已有其他内容或找不到目标页，请先保留现场，核对研究窗口和客户端连接。重连后再定位。
+预期返回 `located` 和 `https://lib.cqu.edu.cn`。定位只确认页面来源，还要看到实际馆藏检索入口。遇到 403 或访问限制时停止请求，按学校要求检查访问方式或联系图书馆。若正在认证、已有其他内容或找不到目标页，请先保留现场，核对研究窗口和客户端连接。重连后再定位。
 
 ## 3. 让助手开始
 

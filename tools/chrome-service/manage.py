@@ -279,6 +279,8 @@ def locate_library(service):
             rpc("notifications/initialized", {})
             result = rpc("tools/call", {"name": "locate_library_page", "arguments": {}}, 2)
             info = json.loads(result["content"][0]["text"])
+            check(info.get("state") != "access_denied",
+                  "馆藏入口拒绝访问或限流。请保留原页，核对学校网络和登录状态，勿重复请求。")
             check(not result.get("isError") and info.get("state") == "located",
                   "Library page unavailable. Check the research window, login or network.")
             return info
