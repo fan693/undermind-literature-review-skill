@@ -52,3 +52,13 @@ Papers/
 /tools/chrome-service/*.toml
 /tools/chrome-service/*.service
 /tools/chrome-service/library.json
+
+# Local Scholar alert bindings and receipts
+routes.json
+connection.env
+imap-account.json
+SCHOLAR-SERVICE.json
+receipts.json
+监听状态.md
+首封快讯-*.csv
+/tools/scholar-service/data/

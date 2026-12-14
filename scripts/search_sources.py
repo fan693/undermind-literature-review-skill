@@ -56,7 +56,7 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 def request_for(q):
-    headers = {"User-Agent": "literature-review-skill/2.6 (interactive metadata lookup)",
+    headers = {"User-Agent": "literature-review-skill/2.7 (interactive metadata lookup)",
                "Accept": "application/json"}
     if q.source == "scholar-api":
         if not os.getenv(SCHOLAR_ENV):

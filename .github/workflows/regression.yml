@@ -51,6 +51,22 @@ jobs:
           for client in generic claude vscode pi codex; do
             python -BS "$service/manage.py" client-config --client "$client" --root "$RUNNER_TEMP/fixture" >/dev/null
           done
+      - name: Verify the optional Scholar service offline
+        run: |
+          export_dir="$(mktemp -d)"
+          export XDG_CONFIG_HOME="$export_dir/config"
+          python -BS tools/build_scholar_service.py "$export_dir"
+          (cd "$export_dir" && sha256sum -c *.sha256 && python -m zipfile -e *.zip .)
+          root="$export_dir/instance"
+          python -IBS "$export_dir/undermind-scholar-mail/manage.py" --root "$root" install
+          runner=(python -IBS "$root/program/manage.py" --root "$root")
+          "${runner[@]}" add --name Test --query 'lake ecology' --filter lake --project "$export_dir/topic" --init
+          "${runner[@]}" interval --hours 48
+          "${runner[@]}" status
+          test ! -e "$XDG_CONFIG_HOME/systemd"
+          "${runner[@]}" uninstall
+          test -f "$export_dir/topic/state.json"
+
       - name: Install document tools
         run: |
           sudo apt-get update
@@ -85,6 +101,8 @@ jobs:
             python -S scripts/review.py dist install "$archive" "$target" --apply
             python -S scripts/review.py dist verify "$target"
             python -S "$target/scripts/review.py" --version
+            test ! -e "$target/tools/scholar-service"
+
             test ! -e "$target/tools/chrome-service"
             cmp LICENSE "$target/references/LICENSE.md"
             for doc in THIRD_PARTY_NOTICES.md SECURITY.md CONTRIBUTING.md; do

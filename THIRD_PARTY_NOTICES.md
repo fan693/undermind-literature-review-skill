@@ -30,3 +30,7 @@
 本项目由社区独立维护。Undermind、Google 学术、Chrome 及各数据库的名称用于说明兼容性和检索流程。商标及服务归各自权利人所有。本项目未获得这些服务的官方背书。
 
 论文、图表、检索结果、馆藏订阅、账号和研究者自己的材料不在本项目的 MIT 授权范围内。研究者须自行取得访问与分享权限。请勿将登录凭据、论文原件或受限的数据库导出文件提交到本仓库。
+
+## Optional Scholar mail service
+
+The separate Linux service uses the Python standard library and the system's user systemd manager. Desktop notifications optionally use notify-send. Gmail access uses a separately installed Codex app server and a user-authorized Gmail connection. IMAPS uses a user-selected mail provider. No client binaries, credentials, mail, subscriptions or third-party service rights are distributed.

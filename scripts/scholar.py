@@ -119,6 +119,19 @@ def alert_hit(title, href):
 
 def alert_event(path, query, observed):
     """Return only bibliographic candidates. No raw headers, email, message IDs or tracking URLs."""
+    if path.is_symlink() or not path.is_file() or path.stat().st_size > 2_000_000:
+        raise ValueError("提醒文件须为不超过 2 MB 的普通文件")
+    with path.open("rb") as stream:
+        raw = stream.read(2_000_001)
+    if len(raw) > 2_000_000:
+        raise ValueError("提醒文件过大")
+    return alert_bytes(raw, query, observed)
+
+
+def alert_bytes(raw, query, observed):
+    """Parse an in-memory RFC 5322 message without storing mail on disk."""
+    if not isinstance(raw, bytes) or len(raw) > 2_000_000:
+        raise ValueError("提醒须为不超过 2 MB 的邮件")
     from email import policy
     from email.parser import BytesParser
     from email.utils import getaddresses
@@ -149,12 +162,6 @@ def alert_event(path, query, observed):
             if tag == "h3":
                 self.heading = False
 
-    if path.is_symlink() or not path.is_file() or path.stat().st_size > 2_000_000:
-        raise ValueError("提醒文件须为不超过 2 MB 的普通文件")
-    with path.open("rb") as stream:
-        raw = stream.read(2_000_001)
-    if len(raw) > 2_000_000:
-        raise ValueError("提醒文件过大")
     message = BytesParser(policy=policy.default).parsebytes(raw)
     # A sender check filters accidental imports. It does not authenticate the message.
     if [v.lower() for _, v in getaddresses(message.get_all("From", []))] != ["scholaralerts-noreply@google.com"]:
